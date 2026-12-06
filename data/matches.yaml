@@ -5,27 +5,31 @@ matches:
     split: test        # frozen in M0b; least-seen venue
     camera: handheld
     venue: null
-    date: null
+    rival: Montgat
+    date: 2026-10-25
     clock_offset_s: null   # app `hora` minus clip start time, if the clocks differ
     sets: []               # proposed from clip time gaps by M3, confirmed by Joel
   - id: match02
     split: val
     camera: handheld
     venue: null
-    date: null
+    rival: Sant Celoni
+    date: 2026-11-15
     clock_offset_s: null
     sets: []
   - id: match03
     split: train
     camera: handheld
     venue: null
-    date: null
+    rival: Mataro
+    date: 2026-11-21
     clock_offset_s: null
     sets: []
   - id: match04
     split: train
     camera: handheld
     venue: null
-    date: null
+    rival: S.A.
+    date: 2026-11-30
     clock_offset_s: null
     sets: []

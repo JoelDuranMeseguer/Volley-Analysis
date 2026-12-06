@@ -7,7 +7,6 @@ Spec: docs/SPEC.md.
 ## Blocked
 - [ ] **Labels (test = match 1, val = match 2):** Joel labels them by hand from scratch in the M0b tool; match 1's app CSV is not imported. Needed from M3 onwards.
 - [ ] **Clock check (future matches only):** the WhatsApp clips of matches 1-4 have no timestamps. Before alignment is used, Joel confirms that original clips from future matches carry a start time on the same clock as the app's `hora`.
-- [ ] **`analizar_colocadora.py`:** copy it to `tests/fixtures/` so a test can check that an empty `hora` and the 3 extra columns do not break it (also needed for M6).
 - [ ] **Setter click per set:** Joel records it in the M0b tool. Needed for M3b.
 
 ## Milestones
@@ -33,7 +32,7 @@ has no start time (matches 1-4); never invented. Autosave atomically after every
 **M0b status (2026-12-06):** implemented and covered by tests: label rows with lossless round trip,
 validation, `hora` rule, row→clip alignment, session state with undo, atomic autosave and resume, frame-exact
 reader (B-frame test), `label` and `check-labels` commands, frozen `data/splits.yaml`. NOT yet verified:
-the interactive window (no display in the dev session). Done when Joel has labelled 3 real match01 clips
+the interactive window (only started for a few seconds in the dev session; no key or mouse use checked). Done when Joel has labelled 3 real match01 clips
 with `label --match match01 --partido ... --fecha ...` and `check-labels` reports 0 problems.
 
 ### M1 — Video I/O and court calibration (moving camera)
