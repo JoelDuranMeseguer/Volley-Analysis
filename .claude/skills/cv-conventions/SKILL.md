@@ -16,14 +16,20 @@ src/volleystats/
   eval/        metrics + `python -m volleystats.eval`
   cli.py
 configs/       YAML configs, one per experiment family
-data/raw/      videos (gitignored)
+data/raw/      matchNN/ — one folder per match, ~100 rally clips each, original file names (gitignored)
+data/matches.yaml  per match: venue, date, split, camera mode, clock offset, confirmed sets (versioned)
+data/clips.csv     clip index from ffprobe: clip_id, match, path, start_time, duration_s, fps, n_frames, set (versioned)
 data/labels/   ground truth, written by Joel — read-only for Claude
 experiments/   LOG.md + runs/<run-id>/
 tests/fixtures/ tiny clips (< 5 s) and their labels for slow tests
 ```
 
 ## Units and coordinates
-- Time: frame index (int). Convert to seconds only for display, via the video's real fps.
+- Time: frame index (int) inside a clip; the canonical position is `(clip_id, frame)`. `clip_id` =
+  `matchNN/<original-file-stem>`. Wall-clock (`fecha` + `hora`) is only used to align app CSV rows to
+  clips: a row belongs to the clip whose interval contains it, else the latest clip that precedes it.
+  Convert to seconds only for display, via the clip's real fps. Calibration is per clip; the setter's
+  side is per set and propagates across its clips. A continuous recording is a one-clip match.
 - Court: metres in the setter's half. Origin bottom-left (from the team's view, facing the net),
   x in [0, 9] left→right, y in [0, 9], net at y = 9, attack line at y = 6.
 - Destination zones (names match the mobile app, Spanish): `Zona 4` x<3 front row, `Central` 3≤x<6
@@ -41,7 +47,7 @@ header row, empty fields are `""`:
 - `calidad` (set only): 0-3 (0 = fault; empty in pipeline export until reviewed)
 - `resultado`: set → Punto | Sigue | Error | Falta (Falta iff calidad=0, from review only);
   saque → ace | in | err; bloqueo → pt | toq | err; defensa → ok | mal | err
-- `video_id`, `frame_start`, `frame_end`: appended columns; the app's analysis script ignores them.
+- `video_id` (= clip_id), `frame_start`, `frame_end` (inside that clip): appended columns; the app's analysis script ignores them.
 
 ## Naming
 - Run id: `YYYYMMDD-<component>-<short-desc>`, e.g. `20261210-ball-yolov8s-640`.

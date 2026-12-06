@@ -1,0 +1,31 @@
+# One entry per match. Filled from what is known; null = needs Joel or the indexer (M3).
+# Clips live in data/raw/<id>/ (gitignored); see data/clips.csv for the index.
+matches:
+  - id: match01
+    split: test        # frozen in M0b; least-seen venue
+    camera: handheld
+    venue: null
+    date: null
+    clock_offset_s: null   # app `hora` minus clip start time, if the clocks differ
+    sets: []               # proposed from clip time gaps by M3, confirmed by Joel
+  - id: match02
+    split: val
+    camera: handheld
+    venue: null
+    date: null
+    clock_offset_s: null
+    sets: []
+  - id: match03
+    split: train
+    camera: handheld
+    venue: null
+    date: null
+    clock_offset_s: null
+    sets: []
+  - id: match04
+    split: train
+    camera: handheld
+    venue: null
+    date: null
+    clock_offset_s: null
+    sets: []

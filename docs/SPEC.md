@@ -19,9 +19,18 @@ reviews clips instead of tapping live.
   occasional pans; the court is mostly in view); future matches will use a **tripod**. Teams switch
   sides every set.
 - Video: 1080p, 30 fps (variable frame rate possible; frame index is the canonical time).
+- Recording unit: the 4 current matches are **~100 clips each (one clip per rally)**, ~400 clips in total,
+  in `data/raw/matchNN/` with their original file names. Future matches may be recorded per rally or
+  continuously (decision pending); the pipeline accepts both. A continuous recording is just a one-clip
+  match that still needs rally segmentation (stretch M9). Frame indices are always relative to a clip:
+  the canonical position is `(clip_id, frame)`.
+- Clip index: `data/clips.csv` (one row per clip, from `ffprobe`: start time, duration, fps) and
+  `data/matches.yaml` (per match: venue, date, split, camera mode, clip folder). Sets are detected from
+  the time gaps between consecutive clips; Joel confirms the set boundaries.
 - Venues: 4 matches = 4 different venues. Lighting and backgrounds vary.
-- Calibration: full court (both halves and net) calibrated once per video from clicked corners, then
-  kept up to date per frame (court-line or background-feature tracking) because the camera moves.
+- Calibration: full court (both halves and net) calibrated **per clip** from clicked corners (the camera
+  moved between rallies), then kept up to date per frame inside the clip (court-line or
+  background-feature tracking) because the camera moves.
   Frames where the calibration is unreliable are flagged.
 - Setter identity: Joel clicks the setter once at the start of each set (~5 clicks per match).
   Tracking and appearance re-ID (jersey colour or number embedding) recover her after occlusions,
@@ -35,13 +44,14 @@ CSV compatible with `analizar_colocadora.py` (pandas, `dtype=str`, extra columns
 UTF-8, comma-separated, every value double-quoted, header row:
 
 `partido,fecha,set,hora,accion,pase,destino,calidad,resultado` + appended `video_id,frame_start,frame_end`
+(`video_id` = clip id, e.g. `match01/<original-name>`; `frame_start/frame_end` are frames inside that clip)
 
 | Column | Rule |
 |---|---|
 | partido | free text, from config |
 | fecha | dd/mm/yyyy |
 | set | integer 1-5 |
-| hora | HH:MM:SS wall-clock; match start time plus frame offset |
+| hora | HH:MM:SS wall-clock; clip start time (from ffprobe) plus frame offset / fps |
 | accion | `set` |
 | pase | `""` |
 | destino | Zona 4 / Central / Zona 2 / Zaguero / Segunda |
@@ -73,14 +83,20 @@ and `pase`, and sets `Falta` where applicable.
 - Training: cloud GPU (Colab free T4, rented when needed).
 - Inference: Joel's laptop (MSI Modern 14, Intel i5/i7 12th gen U-series, Iris Xe, no NVIDIA), offline.
   Models exported to OpenVINO (CPU/iGPU).
-- Budget: up to ~3× match duration (overnight). Cheap stage first (rally segmentation), heavy ball and
+- Budget: up to ~3× match duration (sum of clip durations) (overnight). Cheap stage first (rally segmentation), heavy ball and
   player detection only inside detected rallies.
 
 ## 5. Data
-- 4 filmed matches (350+ rallies), 4 venues, not yet labelled. Going forward ~1 match per week,
-  labelled live with the mobile app (wall-clock timestamps aligned to video).
+- 4 filmed matches (~400 rally clips, 350+ rallies), 4 venues, not yet labelled. Going forward ~1 match
+  per week, labelled live with the mobile app (wall-clock timestamps aligned to the clips).
+- **Alignment of app rows to clips:** each app CSV row (`fecha` + `hora`) is assigned to the clip whose
+  time interval contains it, or else to the latest clip that precedes it (the tap often comes after the
+  rally ends). There is no per-video sync point. Rows that fall in a long gap or before the first clip
+  are flagged for Joel. This depends on the clip start times from `ffprobe`; the phone clock and the
+  camera clock must agree (open risk below).
 - **Labelling tool (new M0b)**: minimal frame-accurate video labeller, same vocabulary and keyboard shortcuts
-  as the app, exports the app CSV + `frame_start`/`frame_end`, can import an existing app CSV as a draft.
+  as the app, exports the app CSV + `video_id`/`frame_start`/`frame_end`, can import an existing app CSV as a
+  draft. It loads a match as a **list of clips** and jumps to the next clip with one key.
 - Splits (by match, frozen in `data/splits.yaml`): match 1 = **test**, match 2 = **val**, matches 3-4 = train.
   Test is the match from the least-seen venue (all venues are distinct, so every split is a new venue).
   - Match 1 has only rough live labels: import as draft and correct fully in the tool.
@@ -99,12 +115,14 @@ All metrics are also reported split by setter on the near vs far half (far half 
 
 ## 7. Risks and open questions
 - **Camera motion** makes calibration the first risk: far-half accuracy and zone boundaries (3 m, 6 m)
-  depend on it. Fallback if per-frame tracking is unreliable: per-rally re-calibration with a manual click.
+  depend on it. Fallback if per-frame tracking is unreliable: a manual re-click inside the clip.
 - **Ball detection at 1080p/30 fps**: ball is a few pixels at distance; motion blur; 30 fps means large
   displacement between frames. It may force a trajectory model instead of per-frame detection.
 - **One test match** (≈ 90 sets?) means wide confidence intervals; the noise band in eval-protocol applies.
 - **Training data is small and venues all differ**; generalisation is measured honestly but may be poor.
 - **Laptop budget**: 3× match duration on an Iris Xe is unverified; measure in M2.
 - **Rubric subjectivity** limits M7 (see κ above).
-- Open: ground-truth source of `hora` alignment (wall-clock offset per video: where Joel records it).
+- **Clock agreement:** alignment needs clip start times (ffprobe) and the app's `hora` to use the same clock
+  (or a known per-match offset, stored in `data/matches.yaml`). To verify on the real clips.
+- Open: record future matches per rally or continuously (decide after the first tripod matches).
 - Open: setter-ID target value; set after the first baseline.
