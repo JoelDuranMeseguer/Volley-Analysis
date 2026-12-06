@@ -198,7 +198,8 @@ def test_bracket_asks_for_setter_click_and_t_marks_any_frame() -> None:
     ui = _Ui(apply(Session("match01", "P", "f", _clips()), MarkSetStart()), CFG, Path())
     ui.handle(ord("["))
     assert ui.click_mode == "start"
-    ui.on_mouse(cv2.EVENT_LBUTTONDOWN, 300, 200, 0, None)
+    z = CFG.display_scale
+    ui.on_mouse(cv2.EVENT_LBUTTONDOWN, round(300 * z), round(200 * z), 0, None)
     ui.handle(-1)
     assert (ui.hist.now.draft.setter_x, ui.hist.now.draft.setter_y) == (300, 200)
     assert ui.click_mode == ""
@@ -207,7 +208,7 @@ def test_bracket_asks_for_setter_click_and_t_marks_any_frame() -> None:
     ui.handle(ord("x"))  # any other key cancels the request
     assert ui.click_mode == ""
     ui.handle(ord("t"))
-    ui.on_mouse(cv2.EVENT_LBUTTONDOWN, 10, 20, 0, None)
+    ui.on_mouse(cv2.EVENT_LBUTTONDOWN, round(10 * z), round(20 * z), 0, None)
     ui.handle(-1)
     assert [(c.x, c.y) for c in ui.hist.now.clicks] == [(10, 20)]
     ui.handle(ord("p"))

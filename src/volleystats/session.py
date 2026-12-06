@@ -17,6 +17,7 @@ class LabellerConfig(BaseModel):
     cache_frames: int
     undo_depth: int
     panel_width_px: int
+    display_scale: float = 1.0  # window zoom; click coordinates are mapped back to video pixels
     timezone: str
     align_max_gap_s: float
     clock_offset_s: float

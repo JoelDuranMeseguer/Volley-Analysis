@@ -3,6 +3,7 @@
 cache_frames: 240
 undo_depth: 200
 panel_width_px: 380
+display_scale: 1.25    # window zoom (1.0 = real size); raise it if the window looks small
 timezone: Europe/Madrid
 align_max_gap_s: 60.0
 clock_offset_s: 0.0

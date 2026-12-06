@@ -23,6 +23,7 @@ from volleystats.session import (
     keymap,
     set_number_at,
     step,
+    to_video_px,
     ui_keymap,
     undo,
 )
@@ -221,8 +222,9 @@ class _Ui:
 
     def on_mouse(self, event: int, x: int, y: int, _flags: int, _param: object) -> None:
         """Queue a setter click when click mode is on and the click is inside the video."""
-        if event == cv2.EVENT_LBUTTONDOWN and self.click_mode and x < self.hist.now.clips[0].width:
-            self.pending.append(Click(x, y) if self.click_mode == "mark" else SetDraftPos(x, y))
+        vx, vy = to_video_px(x, y, self.cfg.display_scale)
+        if event == cv2.EVENT_LBUTTONDOWN and self.click_mode and vx < self.hist.now.clips[0].width:
+            self.pending.append(Click(vx, vy) if self.click_mode == "mark" else SetDraftPos(vx, vy))
             self.click_mode = ""
 
     def frame(self) -> Frame:
@@ -293,17 +295,29 @@ def run(s: Session, cfg: LabellerConfig, labels_dir: Path, root: Path) -> Sessio
     cv2.setMouseCallback(WINDOW, ui.on_mouse)
     try:
         while True:
-            cv2.imshow(
-                WINDOW,
-                render(
-                    ui.hist.now,
-                    ui.frame(),
-                    cfg,
-                    playing=ui.playing,
-                    speed=ui.speed,
-                    click_mode=ui.click_mode,
-                ),
+            drawn = render(
+                ui.hist.now,
+                ui.frame(),
+                cfg,
+                playing=ui.playing,
+                speed=ui.speed,
+                click_mode=ui.click_mode,
             )
+            shown = (
+                drawn
+                if cfg.display_scale == 1.0
+                else np.asarray(
+                    cv2.resize(
+                        drawn,
+                        None,
+                        fx=cfg.display_scale,
+                        fy=cfg.display_scale,
+                        interpolation=cv2.INTER_LINEAR,
+                    ),
+                    dtype=np.uint8,
+                )
+            )
+            cv2.imshow(WINDOW, shown)
             fps = ui.hist.now.clips[ui.hist.now.clip_idx].fps
             key = cv2.waitKeyEx(frame_delay_ms(fps, ui.speed) if ui.playing else 0)
             if key == KEY_ESC:
