@@ -17,7 +17,7 @@ Spec: docs/SPEC.md.
 ### M0b — Labelling tool and label I/O
 - [ ] Done when: the tool (keyboard-driven, frame-accurate, same vocabulary as the app) exports the app CSV
   schema plus `video_id, frame_start, frame_end` (clip-relative); a round-trip test (import app CSV → edit → export →
-  re-import) is lossless on a fixture; it also records the set starts and the per-set setter click. It loads a match as a list of clips from `data/clips.csv`, shows
+  re-import) is lossless on a fixture; it also records the set starts the setter marks of each set (several, any frame), her position in each label, and clips reviewed with no set by her. `check-labels` flags unlabelled clips not marked as such, and labels without her position. It loads a match as a list of clips from `data/clips.csv`, shows
   the clip list, and moves to the next clip with one key; app CSV rows are assigned to clips as in SPEC §5. `data/splits.yaml` is frozen
   (test = match04, val = match03, train = match02; match01 excluded).
 

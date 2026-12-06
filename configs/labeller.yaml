@@ -12,8 +12,8 @@ speeds: [0.25, 0.5, 1.0]   # playback speeds; the clip always opens paused at th
 keys:
   ",": "seek:-1"
   ".": "seek:1"
-  "o": "seek:-10"
-  "p": "seek:10"
+  "i": "seek:-10"
+  "o": "seek:10"
   "n": "goto:1"
   "b": "goto:-1"
   "[": "mark:start"
@@ -43,5 +43,6 @@ keys:
   "u": "undo"
   " ": "play"
   "t": "click"
+  "p": "nosets"
   "-": "slower"
   "+": "faster"

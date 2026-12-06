@@ -101,7 +101,7 @@ and `pase`, and sets `Falta` where applicable.
   are flagged for Joel. This depends on the clip start times from `ffprobe`; the phone clock and the
   camera clock must agree (open risk below).
 - **Labelling tool (new M0b)**: minimal frame-accurate video labeller, same vocabulary and keyboard shortcuts
-  as the app, exports the app CSV + `video_id`/`frame_start`/`frame_end`, can import an existing app CSV as a
+  as the app, exports the app CSV + `video_id`/`frame_start`/`frame_end`/`setter_x`/`setter_y` (her position at the set's start frame, clicked when marking `[`), can import an existing app CSV as a
   draft. It loads a match as a **list of clips** and jumps to the next clip with one key.
 - Splits (by match, never by clip; frozen in `data/splits.yaml`): **test = match04 (S.A., 102 clips)**, **val = match03 (Mataró, 106 clips)**, **train = match02 (Sant Celoni, 156
   clips)**. match01 (Montgat, 30 clips) is **excluded**: the setter did not set there. All venues are distinct, so every split is a new venue.

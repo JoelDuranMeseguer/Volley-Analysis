@@ -24,7 +24,7 @@ APP_COLUMNS = [
     "calidad",
     "resultado",
 ]
-LABEL_COLUMNS = [*APP_COLUMNS, "video_id", "frame_start", "frame_end"]
+LABEL_COLUMNS = [*APP_COLUMNS, "video_id", "frame_start", "frame_end", "setter_x", "setter_y"]
 
 ACCIONES = {"set", "saque", "bloqueo", "defensa"}
 PASES = {"Pase perfecto", "Pase bueno", "Pase malo", "Sin pase"}
@@ -55,10 +55,12 @@ class LabelRow:
     video_id: str = ""
     frame_start: str = ""
     frame_end: str = ""
+    setter_x: str = ""  # setter position (original video pixels) at frame_start; "" = not marked
+    setter_y: str = ""
 
 
 def parse_label_csv(text: str) -> list[LabelRow]:
-    """Parse an app export (9 columns) or a label file (12). Unknown columns raise ValueError."""
+    """Parse an app export (9 columns) or a label file (12 or 14); unknown columns raise."""
     reader = csv.DictReader(io.StringIO(text.lstrip("﻿"), newline=""))
     header = reader.fieldnames or []
     unknown = [c for c in header if c not in LABEL_COLUMNS]
@@ -69,7 +71,7 @@ def parse_label_csv(text: str) -> list[LabelRow]:
 
 
 def format_label_csv(rows: Sequence[LabelRow]) -> str:
-    """Canonical output: all values quoted, LF line ends, 12 columns."""
+    """Canonical output: all values quoted, LF line ends, 14 columns."""
     buf = io.StringIO(newline="")
     w = csv.writer(buf, quoting=csv.QUOTE_ALL, lineterminator="\n")
     w.writerow(LABEL_COLUMNS)
@@ -100,7 +102,7 @@ def validate_row(r: LabelRow) -> list[str]:
             errs.append(f"calidad {r.calidad!r}")
         if (r.resultado == "Falta") != (r.calidad == "0") and r.calidad:
             errs.append("Falta iff calidad=0")
-    for name in ("frame_start", "frame_end"):
+    for name in ("frame_start", "frame_end", "setter_x", "setter_y"):
         v = getattr(r, name)
         if v and not (v.isdigit()):
             errs.append(f"{name} {v!r}")
@@ -191,7 +193,7 @@ def assign_rows_to_clips(
 
 
 class SetterClick(BaseModel):
-    """Where Joel clicked the setter (pixels of the original video) at the start of a set."""
+    """Where Joel clicked the setter (original video pixels), any clip and frame of a set."""
 
     clip_id: str
     frame: int
@@ -201,11 +203,11 @@ class SetterClick(BaseModel):
 
 
 class SetEntry(BaseModel):
-    """One set: its first clip and the setter click."""
+    """One set: its first clip and every setter mark made in it."""
 
     set: int
     first_clip: str
-    setter: SetterClick | None = None
+    setters: list[SetterClick] = []
 
 
 class SetsFile(BaseModel):
@@ -215,5 +217,6 @@ class SetsFile(BaseModel):
     partido: str
     fecha: str
     sets: list[SetEntry] = []
+    no_set_clips: list[str] = []  # clips reviewed with no set by her (key p)
     cursor_clip: str = ""
     cursor_frame: int = 0

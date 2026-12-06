@@ -15,8 +15,11 @@ from volleystats.session import (
     Click,
     History,
     LabellerConfig,
+    Mark,
     Seek,
     Session,
+    SetDraftPos,
+    clip_index,
     keymap,
     set_number_at,
     step,
@@ -25,7 +28,7 @@ from volleystats.session import (
 )
 
 WINDOW = "volleystats labeller"
-BAR_H = 90
+BAR_H = 110
 WHITE = (255, 255, 255)
 GREEN = (80, 220, 80)
 YELLOW = (0, 220, 255)
@@ -102,6 +105,7 @@ def _state_lines(s: Session) -> list[tuple[str, tuple[int, int, int]]]:
         ("inicio [", d.start, True),
         ("fin ]", d.end, False),
         ("pase", d.pase, False),
+        ("posición", None if d.setter_x is None else f"{d.setter_x},{d.setter_y}", True),
         ("destino", d.destino, True),
         ("calidad", d.calidad, True),
         ("resultado", d.resultado, True),
@@ -126,8 +130,14 @@ def frame_delay_ms(fps: float, speed: float) -> int:
     return max(1, round(1000.0 / (max(fps, 1.0) * speed)))
 
 
-def render(
-    s: Session, frame: Frame, cfg: LabellerConfig, *, playing: bool = False, speed: float = 1.0
+def render(  # noqa: PLR0913 - one drawing function; the view state arrives as keywords
+    s: Session,
+    frame: Frame,
+    cfg: LabellerConfig,
+    *,
+    playing: bool = False,
+    speed: float = 1.0,
+    click_mode: str = "",
 ) -> Frame:
     """Frame + side panel (clip list, current label, key cheat sheet) + status bar."""
     h, w = frame.shape[:2]
@@ -138,6 +148,11 @@ def render(
     for k in s.clicks:
         if k.clip_id == clip.clip_id and k.frame == s.frame:
             cv2.circle(canvas, (k.x, k.y), 14, YELLOW, 2)
+    if s.draft.setter_x is not None and s.draft.setter_y is not None and s.frame == s.draft.start:
+        cv2.circle(canvas, (s.draft.setter_x, s.draft.setter_y), 14, GREEN, 2)
+    for r in s.rows:
+        if r.video_id == clip.clip_id and r.frame_start == str(s.frame) and r.setter_x.isdigit():
+            cv2.circle(canvas, (int(r.setter_x), int(r.setter_y)), 10, GREEN, 1)
     x = w + 8
     y = 16
     first = max(0, min(s.clip_idx - LIST_ROWS // 2, len(s.clips) - LIST_ROWS))
@@ -145,9 +160,14 @@ def render(
         c = s.clips[i]
         n_rows = sum(1 for r in s.rows if r.video_id == c.clip_id)
         mark = "*" if c.clip_id in s.set_starts else " "
+        no_set = c.clip_id in s.no_sets
         label = f"{'>' if i == s.clip_idx else ' '}{mark}{i + 1:3d} {c.clip_id.split('/')[-1]}"
         _text(
-            canvas, f"{label} {n_rows or ''}", (x, y), GREEN if n_rows else WHITE, scale=FONT_SMALL
+            canvas,
+            f"{label} {n_rows or ('sin colocación' if no_set else '')}",
+            (x, y),
+            GREEN if (n_rows or no_set) else WHITE,
+            scale=FONT_SMALL,
         )
         y += LINE_H
     y += 8
@@ -168,9 +188,19 @@ def render(
         f"{clip.clip_id}  clip {s.clip_idx + 1}/{len(s.clips)}  "
         f"frame {s.frame}/{clip.n_frames - 1}  set {n_set or '-'}  "
         f"{'PLAY' if playing else 'PAUSA'} {speed:g}x",
-        (8, h + 30),
+        (8, h + 25),
     )
-    _text(canvas, s.message, (8, h + 60), RED)
+    marked = n_set > 0 and any(
+        set_number_at(s, clip_index(s, k.clip_id)) == n_set for k in s.clicks
+    )
+    if marked:
+        _text(canvas, f"colocadora: marcada (set {n_set})", (8, h + 55), GREEN)
+    else:
+        _text(canvas, f"colocadora: SIN MARCAR (set {n_set or '-'})", (8, h + 55), RED)
+    if click_mode:
+        _text(canvas, "haz clic sobre la colocadora", (8, h + 85), YELLOW)
+    else:
+        _text(canvas, s.message, (8, h + 85), RED)
     return canvas
 
 
@@ -184,7 +214,7 @@ class _Ui:
         self.hist = History(s)
         self.src: FrameSource | None = None
         self.src_clip = ""
-        self.click_mode = False
+        self.click_mode = ""  # "" | "mark" (t: any-frame setter mark) | "start" (after [)
         self.playing = False
         self.speed = cfg.speeds[-1]
         self.pending: list[Action] = []
@@ -192,8 +222,8 @@ class _Ui:
     def on_mouse(self, event: int, x: int, y: int, _flags: int, _param: object) -> None:
         """Queue a setter click when click mode is on and the click is inside the video."""
         if event == cv2.EVENT_LBUTTONDOWN and self.click_mode and x < self.hist.now.clips[0].width:
-            self.pending.append(Click(x, y))
-            self.click_mode = False
+            self.pending.append(Click(x, y) if self.click_mode == "mark" else SetDraftPos(x, y))
+            self.click_mode = ""
 
     def frame(self) -> Frame:
         """Return the decoded frame at the cursor (clamps it if past the clip end)."""
@@ -222,6 +252,8 @@ class _Ui:
         before_clip = self.hist.now.clip_idx
         char = chr(key & 0xFF) if key != -1 else ""
         command = self.ui_keys.get(char)
+        if key != -1:
+            self.click_mode = ""  # any key cancels a pending click request
         if command == "play":
             self.playing = not self.playing
         elif command in ("slower", "faster"):
@@ -229,9 +261,12 @@ class _Ui:
         elif command == "undo":
             self.hist = undo(self.hist)
         elif command == "click":
-            self.click_mode = True
+            self.click_mode = "mark"
         elif char in self.keys:
-            self.hist = step(self.hist, self.keys[char], depth)
+            action = self.keys[char]
+            self.hist = step(self.hist, action, depth)
+            if isinstance(action, Mark) and action.which == "start":
+                self.click_mode = "start"  # also ask where she is, at this frame
         elif key == -1 and self.playing:
             self.hist = step(self.hist, Seek(1), depth)
         while self.pending:
@@ -242,10 +277,11 @@ class _Ui:
 
 
 def _changed(a: Session, b: Session) -> bool:
-    return (a.rows, a.set_starts, a.clicks, a.clip_idx) != (
+    return (a.rows, a.set_starts, a.clicks, a.no_sets, a.clip_idx) != (
         b.rows,
         b.set_starts,
         b.clicks,
+        b.no_sets,
         b.clip_idx,
     )
 
@@ -259,7 +295,14 @@ def run(s: Session, cfg: LabellerConfig, labels_dir: Path, root: Path) -> Sessio
         while True:
             cv2.imshow(
                 WINDOW,
-                render(ui.hist.now, ui.frame(), cfg, playing=ui.playing, speed=ui.speed),
+                render(
+                    ui.hist.now,
+                    ui.frame(),
+                    cfg,
+                    playing=ui.playing,
+                    speed=ui.speed,
+                    click_mode=ui.click_mode,
+                ),
             )
             fps = ui.hist.now.clips[ui.hist.now.clip_idx].fps
             key = cv2.waitKeyEx(frame_delay_ms(fps, ui.speed) if ui.playing else 0)

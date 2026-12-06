@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
+import cv2
 import numpy as np
 import yaml
 
@@ -20,11 +21,14 @@ from volleystats.io.labels import label_paths, save_session
 from volleystats.session import (
     Click,
     Commit,
+    GotoClip,
     History,
     LabellerConfig,
     Mark,
+    MarkNoSets,
     MarkSetStart,
     Session,
+    SetDraftPos,
     SetField,
     apply,
     keymap,
@@ -73,6 +77,7 @@ def test_check_labels_cli_reports_problems_and_ok(tmp_path: Path, capsys: object
     s = apply(s, Click(1, 2))
     for a in (
         Mark("start"),
+        SetDraftPos(1, 2),
         SetField("destino", "Zona 4"),
         SetField("calidad", "3"),
         SetField("resultado", "Punto"),
@@ -81,6 +86,9 @@ def test_check_labels_cli_reports_problems_and_ok(tmp_path: Path, capsys: object
         s = apply(s, a)
     save_session(s, labels)
     assert label_paths(labels, "match01")[0].exists()
+    assert main(argv) == 1  # clips 1 and 2 are neither labelled nor marked p
+    s = apply(apply(apply(apply(s, GotoClip(1)), MarkNoSets()), GotoClip(1)), MarkNoSets())
+    save_session(s, labels)
     assert main(argv) == 0
 
 
@@ -163,7 +171,7 @@ def test_clip_change_pauses_and_speed_keys_work() -> None:
     assert ui.hist.now.clip_idx == 1
     assert ui.playing is False
     ui.handle(ord(" "))
-    ui.handle(ord("p"))  # +10 frames, still mid-clip: keeps playing
+    ui.handle(ord("o"))  # +10 frames, still mid-clip: keeps playing
     assert ui.playing is True
     ui.hist = History(replace(ui.hist.now, frame=148), ui.hist.past)
     ui.handle(-1)  # play tick reaches the last frame (149)
@@ -183,4 +191,29 @@ def test_config_keys_do_not_collide_ignoring_case_or_shift() -> None:
 def test_cheatsheet_lists_setstart_and_jump_keys() -> None:
     text = " ".join(cheatsheet(CFG))
     assert "g=setstart" in text
-    assert "o=-10f" in text and "p=+10f" in text
+    assert "i=-10f" in text and "o=+10f" in text
+
+
+def test_bracket_asks_for_setter_click_and_t_marks_any_frame() -> None:
+    ui = _Ui(apply(Session("match01", "P", "f", _clips()), MarkSetStart()), CFG, Path())
+    ui.handle(ord("["))
+    assert ui.click_mode == "start"
+    ui.on_mouse(cv2.EVENT_LBUTTONDOWN, 300, 200, 0, None)
+    ui.handle(-1)
+    assert (ui.hist.now.draft.setter_x, ui.hist.now.draft.setter_y) == (300, 200)
+    assert ui.click_mode == ""
+    ui.handle(ord("t"))
+    assert ui.click_mode == "mark"
+    ui.handle(ord("x"))  # any other key cancels the request
+    assert ui.click_mode == ""
+    ui.handle(ord("t"))
+    ui.on_mouse(cv2.EVENT_LBUTTONDOWN, 10, 20, 0, None)
+    ui.handle(-1)
+    assert [(c.x, c.y) for c in ui.hist.now.clicks] == [(10, 20)]
+    ui.handle(ord("p"))
+    assert ui.hist.now.no_sets == ("match01/0",)
+
+
+def test_keys_p_nosets_and_jump_keys() -> None:
+    assert CFG.keys["p"] == "nosets"
+    assert (CFG.keys["i"], CFG.keys["o"]) == ("seek:-10", "seek:10")

@@ -36,6 +36,8 @@ class Draft:
     destino: str = ""
     calidad: str = ""
     resultado: str = ""
+    setter_x: int | None = None  # where she stands at ``start`` (original video pixels)
+    setter_y: int | None = None
 
 
 @dataclass(frozen=True)
@@ -51,6 +53,7 @@ class Session:
     rows: tuple[LabelRow, ...] = ()
     set_starts: tuple[str, ...] = ()  # clip_ids that begin a set
     clicks: tuple[SetterClick, ...] = ()
+    no_sets: tuple[str, ...] = ()  # clip_ids reviewed with no set by her (key p)
     clip_idx: int = 0
     frame: int = 0
     draft: Draft = field(default_factory=Draft)
@@ -117,12 +120,36 @@ class Click:
 
 
 @dataclass(frozen=True)
+class SetDraftPos:
+    """Click on the setter at the draft's start frame: stores her position in the draft."""
+
+    x: int
+    y: int
+
+
+@dataclass(frozen=True)
+class MarkNoSets:
+    """Toggle: this clip was reviewed and has no set by her."""
+
+
+@dataclass(frozen=True)
 class ToggleHalf:
     """Flip near/far on the setter click of the current set."""
 
 
 Action = (
-    Seek | GotoClip | SetField | Mark | Commit | Delete | Select | MarkSetStart | Click | ToggleHalf
+    Seek
+    | GotoClip
+    | SetField
+    | Mark
+    | Commit
+    | Delete
+    | Select
+    | MarkSetStart
+    | Click
+    | SetDraftPos
+    | MarkNoSets
+    | ToggleHalf
 )
 
 
@@ -178,7 +205,7 @@ def _commit(s: Session) -> Session:
         if not v
     ]
     if n_set == 0:
-        return _msg(s, "mark where set 1 starts first (N)")
+        return _msg(s, "mark where set 1 starts first (setstart key)")
     if missing:
         return _msg(s, "missing: " + ", ".join(missing))
     assert d.start is not None
@@ -197,13 +224,18 @@ def _commit(s: Session) -> Session:
         video_id=clip.clip_id,
         frame_start=str(d.start),
         frame_end=str(end),
+        setter_x="" if d.setter_x is None else str(d.setter_x),
+        setter_y="" if d.setter_y is None else str(d.setter_y),
     )
     rows = list(s.rows)
     if s.selected is not None and 0 <= s.selected < len(rows):
         rows[s.selected] = row
     else:
         rows.append(row)
-    new = replace(s, rows=tuple(rows), draft=Draft(), selected=None, message="saved")
+    no_sets = tuple(c for c in s.no_sets if c != clip.clip_id)  # it has a set after all
+    new = replace(
+        s, rows=tuple(rows), no_sets=no_sets, draft=Draft(), selected=None, message="saved"
+    )
     return replace(new, rows=renumber_sets(new))
 
 
@@ -220,6 +252,8 @@ def _select(s: Session) -> Session:
         destino=r.destino,
         calidad=r.calidad,
         resultado=r.resultado,
+        setter_x=int(r.setter_x) if r.setter_x.isdigit() else None,
+        setter_y=int(r.setter_y) if r.setter_y.isdigit() else None,
     )
     return replace(s, selected=nxt, draft=d, message=f"editing row {nxt + 1}")
 
@@ -237,16 +271,31 @@ def _set_start(s: Session) -> Session:
 
 
 def _click(s: Session, a: Click) -> Session:
+    """Add a setter mark to the current set (any clip, any frame); same clip+frame replaces."""
     n_set = set_number_at(s, s.clip_idx)
     if n_set == 0:
-        return _msg(s, "mark where set 1 starts first (N)")
-    first = s.set_starts[n_set - 1]
-    # One click per set: it is stored under the set's first clip id key via the set number order.
-    click = SetterClick(
-        clip_id=s.clips[s.clip_idx].clip_id, frame=s.frame, x=a.x, y=a.y, half=a.half
-    )
-    kept = tuple(c for c in s.clicks if set_number_at(s, clip_index(s, c.clip_id)) != n_set)
-    return replace(s, clicks=(*kept, click), message=f"setter click for set {n_set} ({first})")
+        return _msg(s, "mark where set 1 starts first (setstart key)")
+    clip_id = s.clips[s.clip_idx].clip_id
+    in_set = [c for c in s.clicks if set_number_at(s, clip_index(s, c.clip_id)) == n_set]
+    half = in_set[0].half if in_set else a.half  # one half per set
+    click = SetterClick(clip_id=clip_id, frame=s.frame, x=a.x, y=a.y, half=half)
+    kept = tuple(c for c in s.clicks if (c.clip_id, c.frame) != (clip_id, s.frame))
+    return replace(s, clicks=(*kept, click), message=f"setter marked in set {n_set}")
+
+
+def _draft_pos(s: Session, a: SetDraftPos) -> Session:
+    if s.draft.start is None:
+        return _msg(s, "mark the start first")
+    return replace(s, draft=replace(s.draft, setter_x=a.x, setter_y=a.y), message="position saved")
+
+
+def _no_sets(s: Session) -> Session:
+    cid = s.clips[s.clip_idx].clip_id
+    if cid in s.no_sets:
+        return replace(s, no_sets=tuple(c for c in s.no_sets if c != cid), message="no-set removed")
+    if any(r.video_id == cid for r in s.rows):
+        return _msg(s, "this clip has labels: delete them first")
+    return replace(s, no_sets=(*s.no_sets, cid), message="clip reviewed: no sets by her")
 
 
 def _toggle_half(s: Session) -> Session:
@@ -300,23 +349,28 @@ def _delete(s: Session) -> Session:
 def apply(s: Session, a: Action) -> Session:
     """Pure transition function."""
     if isinstance(a, Seek):
-        return _seek(s, a)
-    if isinstance(a, GotoClip):
-        return _goto(s, a)
-    if isinstance(a, SetField):
-        return _field(s, a)
-    if isinstance(a, Mark):
-        return _mark(s, a)
-    if isinstance(a, Click):
-        return _click(s, a)
-    simple = {
-        Commit: _commit,
-        Delete: _delete,
-        Select: _select,
-        MarkSetStart: _set_start,
-        ToggleHalf: _toggle_half,
-    }
-    return simple[type(a)](s)
+        out = _seek(s, a)
+    elif isinstance(a, GotoClip):
+        out = _goto(s, a)
+    elif isinstance(a, SetField):
+        out = _field(s, a)
+    elif isinstance(a, Mark):
+        out = _mark(s, a)
+    elif isinstance(a, Click):
+        out = _click(s, a)
+    elif isinstance(a, SetDraftPos):
+        out = _draft_pos(s, a)
+    else:
+        simple = {
+            Commit: _commit,
+            Delete: _delete,
+            Select: _select,
+            MarkSetStart: _set_start,
+            ToggleHalf: _toggle_half,
+            MarkNoSets: _no_sets,
+        }
+        out = simple[type(a)](s)
+    return out
 
 
 _NO_ARG: dict[str, Action] = {
@@ -325,6 +379,7 @@ _NO_ARG: dict[str, Action] = {
     "select": Select(),
     "setstart": MarkSetStart(),
     "togglehalf": ToggleHalf(),
+    "nosets": MarkNoSets(),
 }
 
 
@@ -367,7 +422,7 @@ class History:
 
 
 def _data(s: Session) -> tuple[object, ...]:
-    return (s.rows, s.set_starts, s.clicks)
+    return (s.rows, s.set_starts, s.clicks, s.no_sets)
 
 
 def step(h: History, a: Action, depth: int) -> History:
@@ -395,7 +450,11 @@ def undo(h: History) -> History:
 
 
 def check_session(s: Session) -> list[str]:
-    """Problems to fix: invalid rows, sets without a setter click, no set starts."""
+    """Problems to fix.
+
+    Invalid rows, rows without her position, sets without a setter mark, clips with neither
+    labels nor the no-set mark (or with both).
+    """
     problems = [
         f"row {i + 1} ({r.video_id}): {e}" for i, r in enumerate(s.rows) for e in validate_row(r)
     ]
@@ -403,6 +462,15 @@ def check_session(s: Session) -> list[str]:
         has = any(set_number_at(s, clip_index(s, c.clip_id)) == n for c in s.clicks)
         if not has:
             problems.append(f"set {n} (starts at {first}): no setter click")
+    for i, r in enumerate(s.rows):
+        if r.accion == "set" and not (r.setter_x.isdigit() and r.setter_y.isdigit()):
+            problems.append(f"row {i + 1} ({r.video_id}): setter position missing")
+    with_rows = {r.video_id for r in s.rows}
+    for c in s.clips:
+        if c.clip_id in with_rows and c.clip_id in s.no_sets:
+            problems.append(f"{c.clip_id}: has labels and is marked as no-set")
+        elif c.clip_id not in with_rows and c.clip_id not in s.no_sets:
+            problems.append(f"{c.clip_id}: no labels and not marked as no-set")
     if not s.set_starts:
         problems.append("no set starts marked")
     return problems

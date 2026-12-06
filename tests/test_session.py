@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -14,13 +15,16 @@ from volleystats.session import (
     History,
     LabellerConfig,
     Mark,
+    MarkNoSets,
     MarkSetStart,
     Seek,
     Select,
     Session,
+    SetDraftPos,
     SetField,
     ToggleHalf,
     apply,
+    check_session,
     keymap,
     step,
     to_video_px,
@@ -135,13 +139,61 @@ def test_select_edit_delete() -> None:
     assert s.rows == ()
 
 
-def test_click_replaces_per_set_and_toggle_half() -> None:
+def test_clicks_accumulate_per_set_in_any_clip_and_toggle_half() -> None:
     s = apply(_s(), MarkSetStart())
     s = apply(s, Click(10, 20))
     s = apply(apply(s, Seek(5)), Click(30, 40))
-    assert len(s.clicks) == 1 and (s.clicks[0].x, s.clicks[0].y, s.clicks[0].frame) == (30, 40, 5)
+    s = apply(s, Click(31, 41))  # same clip and frame: replaces
+    s = apply(apply(s, GotoClip(1)), Click(50, 60))  # another clip of the same set
+    assert [(c.clip_id, c.frame, c.x, c.y) for c in s.clicks] == [
+        ("m/0", 0, 10, 20),
+        ("m/0", 5, 31, 41),
+        ("m/1", 0, 50, 60),
+    ]
     s = apply(s, ToggleHalf())
-    assert s.clicks[0].half == "far"
+    assert {c.half for c in s.clicks} == {"far"}
+    s = apply(s, Click(1, 1))  # a new mark inherits the set's half
+    assert s.clicks[-1].half == "far"
+
+
+def test_commit_stores_setter_position_and_check_flags_missing() -> None:
+    s = apply(_s(), MarkSetStart())
+    s = apply(s, Click(1, 1))
+    base = (SetField("destino", "Zona 4"), SetField("calidad", "2"), SetField("resultado", "Sigue"))
+    a = apply(s, Mark("start"))
+    assert apply(a, SetDraftPos(7, 8)).draft.setter_x == 7
+    for act in (*base, SetDraftPos(412, 300), Commit()):
+        a = apply(a, act)
+    assert (a.rows[0].setter_x, a.rows[0].setter_y) == ("412", "300")
+    b = apply(s, Mark("start"))
+    for act in (*base, Commit()):
+        b = apply(b, act)
+    assert b.rows[0].setter_x == ""
+    assert any("setter position missing" in p for p in check_session(b))
+    assert not any("setter position" in p for p in check_session(a))
+    assert apply(s, SetDraftPos(1, 2)).draft.setter_x is None  # needs [ first
+
+
+def test_nosets_toggle_and_check_session_flags_unreviewed_clips() -> None:
+    s = apply(_s(), MarkSetStart())
+    s = apply(s, Click(1, 1))
+    assert sum("no labels and not marked" in p for p in check_session(s)) == 3
+    s = apply(s, MarkNoSets())
+    assert s.no_sets == ("m/0",)
+    assert sum("no labels and not marked" in p for p in check_session(s)) == 2
+    s = apply(s, MarkNoSets())
+    assert s.no_sets == ()
+    for act in (
+        Mark("start"),
+        SetField("destino", "Zona 4"),
+        SetField("calidad", "2"),
+        SetField("resultado", "Sigue"),
+        Commit(),
+    ):
+        s = apply(s, act)
+    assert apply(s, MarkNoSets()).no_sets == ()  # refused: the clip has labels
+    both = replace(s, no_sets=("m/0",))
+    assert any("has labels and is marked" in p for p in check_session(both))
     assert to_video_px(512, 288, 0.5) == (1024, 576)
 
 

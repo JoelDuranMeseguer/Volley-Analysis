@@ -16,7 +16,7 @@ from volleystats.labels import (
     format_label_csv,
     parse_label_csv,
 )
-from volleystats.session import LabellerConfig, Session, set_number_at
+from volleystats.session import LabellerConfig, Session, clip_index, set_number_at
 
 
 def _atomic_write(path: Path, text: str) -> None:
@@ -33,7 +33,7 @@ def read_labels(path: Path) -> list[LabelRow]:
 
 
 def write_labels_atomic(path: Path, rows: Sequence[LabelRow]) -> None:
-    """Write the canonical 12-column CSV."""
+    """Write the canonical 14-column CSV."""
     _atomic_write(path, format_label_csv(rows))
 
 
@@ -58,23 +58,14 @@ def session_to_sets_file(s: Session) -> SetsFile:
     """Sidecar content of a session (set starts, setter clicks, cursor)."""
     entries = []
     for n, first in enumerate(s.set_starts, start=1):
-        click = next(
-            (
-                c
-                for c in s.clicks
-                if set_number_at(
-                    s, next(i for i, k in enumerate(s.clips) if k.clip_id == c.clip_id)
-                )
-                == n
-            ),
-            None,
-        )
-        entries.append(SetEntry(set=n, first_clip=first, setter=click))
+        marks = [c for c in s.clicks if set_number_at(s, clip_index(s, c.clip_id)) == n]
+        entries.append(SetEntry(set=n, first_clip=first, setters=marks))
     return SetsFile(
         match=s.match,
         partido=s.partido,
         fecha=s.fecha,
         sets=entries,
+        no_set_clips=list(s.no_sets),
         cursor_clip=s.clips[s.clip_idx].clip_id,
         cursor_frame=s.frame,
     )
@@ -112,12 +103,13 @@ def load_session(
     if sets is None:
         return s
     ids = [c.clip_id for c in s.clips]
-    clicks = tuple(e.setter for e in sets.sets if e.setter is not None)
+    clicks = tuple(m for e in sets.sets for m in e.setters)
     idx = ids.index(sets.cursor_clip) if sets.cursor_clip in ids else 0
     return replace(
         s,
         set_starts=tuple(e.first_clip for e in sets.sets),
         clicks=clicks,
+        no_sets=tuple(sets.no_set_clips),
         clip_idx=idx,
         frame=min(sets.cursor_frame, s.clips[idx].n_frames - 1),
     )

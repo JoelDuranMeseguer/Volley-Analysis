@@ -38,12 +38,13 @@ tests/fixtures/ tiny clips (< 5 s) and their labels for slow tests
 
 ## Label format (data/labels/<match>.csv + <match>.sets.yaml)
 Written by the labelling tool (`python -m volleystats.cli label --match match01`) on Joel's action.
-`<match>.sets.yaml` is the sidecar: set starts (first clip of each set), setter click per set
-(clip, frame, x, y in video pixels, near/far half) and the resume cursor. `hora` is `""` when a clip
+`<match>.sets.yaml` is the sidecar: set starts (first clip of each set), setter marks per set
+(any number, any clip/frame: clip, frame, x, y in video pixels, near/far half), the clips reviewed with
+no set by her (`no_set_clips`, key `p`) and the resume cursor. `hora` is `""` when a clip
 has no start time (never invented). Check with `python -m volleystats.cli check-labels --match match01`.
 Mobile app CSV export schema plus video timing. UTF-8, comma-separated, every value double-quoted,
 header row, empty fields are `""`:
-`partido,fecha,set,hora,accion,pase,destino,calidad,resultado,video_id,frame_start,frame_end`
+`partido,fecha,set,hora,accion,pase,destino,calidad,resultado,video_id,frame_start,frame_end,setter_x,setter_y`
 - `partido`: free text; `fecha`: dd/mm/yyyy; `set`: integer 1-5; `hora`: HH:MM:SS wall-clock of the tap
 - `accion`: set | saque | bloqueo | defensa (phase 1 only produces `set`)
 - `pase` (set only): Pase perfecto | Pase bueno | Pase malo | Sin pase (pipeline leaves it empty)
@@ -51,7 +52,7 @@ header row, empty fields are `""`:
 - `calidad` (set only): 0-3 (0 = fault; empty in pipeline export until reviewed)
 - `resultado`: set → Punto | Sigue | Error | Falta (Falta iff calidad=0, from review only);
   saque → ace | in | err; bloqueo → pt | toq | err; defensa → ok | mal | err
-- `video_id` (= clip_id), `frame_start`, `frame_end` (inside that clip): appended columns; the app's analysis script ignores them.
+- `video_id` (= clip_id), `frame_start`, `frame_end` (inside that clip), `setter_x`, `setter_y` (where she stands at `frame_start`, original video pixels; `""` = not marked): appended columns; the app's analysis script ignores them.
 
 ## Naming
 - Run id: `YYYYMMDD-<component>-<short-desc>`, e.g. `20261210-ball-yolov8s-640`.

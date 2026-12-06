@@ -20,8 +20,10 @@ from volleystats.session import (
     GotoClip,
     LabellerConfig,
     Mark,
+    MarkNoSets,
     MarkSetStart,
     Seek,
+    SetDraftPos,
     SetField,
     apply,
 )
@@ -52,13 +54,16 @@ def test_save_and_resume_restores_everything(tmp_path: Path) -> None:
     s = apply(s, MarkSetStart())
     s = apply(s, Click(100, 200, "far"))
     s = apply(s, Seek(12))
+    s = apply(s, Click(110, 210))  # second mark in the same set
     for a in (
         Mark("start"),
+        SetDraftPos(120, 220),
         SetField("destino", "Central"),
         SetField("calidad", "2"),
         SetField("resultado", "Sigue"),
         Commit(),
         GotoClip(1),
+        MarkNoSets(),
         Seek(7),
     ):
         s = apply(s, a)
@@ -69,6 +74,8 @@ def test_save_and_resume_restores_everything(tmp_path: Path) -> None:
     back = load_session("match01", tmp_path, CLIPS, CFG)
     assert back.rows == s.rows
     assert back.set_starts == s.set_starts
-    assert back.clicks == s.clicks
+    assert back.clicks == s.clicks and len(back.clicks) == 2
+    assert back.no_sets == s.no_sets == ("match01/1",)
+    assert (back.rows[0].setter_x, back.rows[0].setter_y) == ("120", "220")
     assert (back.clip_idx, back.frame) == (1, 7)
     assert (back.partido, back.fecha) == ("Rival", "08/11/2026")
