@@ -163,9 +163,24 @@ def test_clip_change_pauses_and_speed_keys_work() -> None:
     assert ui.hist.now.clip_idx == 1
     assert ui.playing is False
     ui.handle(ord(" "))
-    ui.handle(ord(">"))  # +10 frames, still mid-clip: keeps playing
+    ui.handle(ord("p"))  # +10 frames, still mid-clip: keeps playing
     assert ui.playing is True
     ui.hist = History(replace(ui.hist.now, frame=148), ui.hist.past)
     ui.handle(-1)  # play tick reaches the last frame (149)
     assert ui.hist.now.frame == 149
     assert ui.playing is False
+
+
+def test_config_keys_do_not_collide_ignoring_case_or_shift() -> None:
+    """The window may give n and N (or , and <) the same code, so such keys must not coexist."""
+    keys = list(CFG.keys)
+    folded = [k.lower() for k in keys]
+    assert len(set(folded)) == len(folded), "keys collide when case is ignored"
+    assert not [k for k in keys if k != k.lower()], "uppercase keys cannot be told from lowercase"
+    assert not [k for k in keys if k in "<>"], "shifted keys (< >) are not reliable"
+
+
+def test_cheatsheet_lists_setstart_and_jump_keys() -> None:
+    text = " ".join(cheatsheet(CFG))
+    assert "g=setstart" in text
+    assert "o=-10f" in text and "p=+10f" in text

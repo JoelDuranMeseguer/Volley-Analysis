@@ -1,4 +1,5 @@
 # Labelling tool (M0b). Keys are plain ASCII (arrow key codes differ between Qt and GTK builds).
+# Use only unshifted keys: the window may report the same code for n and N, so Shift+key is not a key.
 cache_frames: 240
 undo_depth: 200
 panel_width_px: 380
@@ -11,8 +12,8 @@ speeds: [0.25, 0.5, 1.0]   # playback speeds; the clip always opens paused at th
 keys:
   ",": "seek:-1"
   ".": "seek:1"
-  "<": "seek:-10"
-  ">": "seek:10"
+  "o": "seek:-10"
+  "p": "seek:10"
   "n": "goto:1"
   "b": "goto:-1"
   "[": "mark:start"
@@ -37,7 +38,7 @@ keys:
   "\r": "commit"
   "x": "delete"
   "\t": "select"
-  "N": "setstart"
+  "g": "setstart"
   "h": "togglehalf"
   "u": "undo"
   " ": "play"

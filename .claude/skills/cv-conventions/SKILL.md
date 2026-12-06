@@ -59,4 +59,4 @@ header row, empty fields are `""`:
 
 ## Splits
 Split by **match**, never by clip or frame — frames from the same match must not appear in both
-train and test. Split file: `data/splits.yaml` (test = match01 + match04, val = match03, train = match02), frozen.
+train and test. Split file: `data/splits.yaml` (test = match04, val = match03, train = match02; match01 excluded), frozen.

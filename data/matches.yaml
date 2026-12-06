@@ -2,7 +2,7 @@
 # Clips live in data/raw/<id>/ (gitignored); see data/clips.csv for the index.
 matches:
   - id: match01
-    split: test        # frozen; test = match01 + match04
+    split: excluded    # the setter did not set in this match; not used in phase 1
     camera: handheld
     venue: null
     rival: Montgat

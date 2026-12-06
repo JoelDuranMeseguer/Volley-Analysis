@@ -92,8 +92,8 @@ and `pase`, and sets `Falta` where applicable.
   player detection only inside detected rallies.
 
 ## 5. Data
-- 4 filmed matches (394 rally clips: 102 / 30 / 156 / 106), 4 venues, not yet labelled. Match 2 has only
-  30 clips (6.9 min), far fewer than the others. Going forward ~1 match
+- 4 filmed matches (394 rally clips: 102 / 30 / 156 / 106), 4 venues (match01 unused, see splits), not yet labelled. Match 1 (30 clips, 6.9 min) is the
+  small one and is excluded. Going forward ~1 match
   per week, labelled live with the mobile app (wall-clock timestamps aligned to the clips).
 - **Alignment of app rows to clips (future matches only):** each app CSV row (`fecha` + `hora`) is assigned to the clip whose
   time interval contains it, or else to the latest clip that precedes it (the tap often comes after the
@@ -103,10 +103,9 @@ and `pase`, and sets `Falta` where applicable.
 - **Labelling tool (new M0b)**: minimal frame-accurate video labeller, same vocabulary and keyboard shortcuts
   as the app, exports the app CSV + `video_id`/`frame_start`/`frame_end`, can import an existing app CSV as a
   draft. It loads a match as a **list of clips** and jumps to the next clip with one key.
-- Splits (by match, never by clip; frozen in `data/splits.yaml`): **test = match01 (Montgat, 30 clips) +
-  match04 (S.A., 102 clips)**, **val = match03 (Mataró, 106 clips)**, **train = match02 (Sant Celoni, 156
-  clips)**. All venues are distinct, so every split is a new venue.
-  - Test and val matches are labelled by hand from scratch in the tool (match01's app CSV is too imprecise).
+- Splits (by match, never by clip; frozen in `data/splits.yaml`): **test = match04 (S.A., 102 clips)**, **val = match03 (Mataró, 106 clips)**, **train = match02 (Sant Celoni, 156
+  clips)**. match01 (Montgat, 30 clips) is **excluded**: the setter did not set there. All venues are distinct, so every split is a new venue.
+  - Test and val matches are labelled by hand from scratch in the tool .
   - Train (match02): pre-labelled by the pipeline, corrected later.
   - Test and val labels are always fully human-reviewed.
 - Models: mostly pretrained, light fine-tuning.
@@ -125,7 +124,7 @@ All metrics are also reported split by setter on the near vs far half (far half 
   depend on it. Fallback if per-frame tracking is unreliable: a manual re-click inside the clip.
 - **Ball detection at 1080p/30 fps**: ball is a few pixels at distance; motion blur; 30 fps means large
   displacement between frames. It may force a trajectory model instead of per-frame detection.
-- **Small test set** (2 matches, 132 clips, of which 30 from one match) means wide confidence intervals;
+- **Small test set** (1 match, 102 clips) means wide confidence intervals;
   the noise band in eval-protocol applies. Train is a single match (156 clips), so expect weak fine-tuning.
 - **Training data is small and venues all differ**; generalisation is measured honestly but may be poor.
 - **Laptop budget**: 3× match duration on an Iris Xe is unverified; measure in M2.

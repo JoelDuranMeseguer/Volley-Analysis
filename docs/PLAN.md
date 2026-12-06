@@ -5,7 +5,7 @@ Work top to bottom; skip a milestone only if it is listed under "Blocked".
 Spec: docs/SPEC.md.
 
 ## Blocked
-- [ ] **Labels (test = match01 + match04, val = match03):** Joel labels them by hand from scratch in the M0b tool; match01's app CSV is not imported. Needed from M3 onwards.
+- [ ] **Labels (test = match04, val = match03):** Joel labels them by hand from scratch in the M0b tool; match01 is excluded (the setter did not set). Needed from M3 onwards.
 - [ ] **Clock check (future matches only):** the WhatsApp clips of matches 1-4 have no timestamps. Before alignment is used, Joel confirms that original clips from future matches carry a start time on the same clock as the app's `hora`.
 - [ ] **Setter click per set:** Joel records it in the M0b tool. Needed for M3b.
 
@@ -19,7 +19,7 @@ Spec: docs/SPEC.md.
   schema plus `video_id, frame_start, frame_end` (clip-relative); a round-trip test (import app CSV → edit → export →
   re-import) is lossless on a fixture; it also records the set starts and the per-set setter click. It loads a match as a list of clips from `data/clips.csv`, shows
   the clip list, and moves to the next clip with one key; app CSV rows are assigned to clips as in SPEC §5. `data/splits.yaml` is frozen
-  (test = match01 + match04, val = match03, train = match02).
+  (test = match04, val = match03, train = match02; match01 excluded).
 
 **M0b plan (architect, 2026-12-06).** UI = OpenCV highgui (no new dependency), frame-exact reading by
 sequential decode (never `CAP_PROP_POS_FRAMES`), pure core (`labels.py`, `session.py`) with UI only at the
@@ -32,8 +32,8 @@ has no start time (matches 1-4); never invented. Autosave atomically after every
 **M0b status (2026-12-06):** implemented and covered by tests: label rows with lossless round trip,
 validation, `hora` rule, row→clip alignment, session state with undo, atomic autosave and resume, frame-exact
 reader (B-frame test), `label` and `check-labels` commands, frozen `data/splits.yaml`. NOT yet verified:
-the interactive window (only started for a few seconds in the dev session; no key or mouse use checked). Done when Joel has labelled 3 real match01 clips
-with `label --match match01 --partido ... --fecha ...` and `check-labels` reports 0 problems.
+the interactive window (only started for a few seconds in the dev session; no key or mouse use checked). Done when Joel has labelled 3 real match04 clips
+with `label --match match04 --partido ... --fecha ...` and `check-labels` reports 0 problems.
 
 ### M1 — Video I/O and court calibration (moving camera)
 - [ ] Done when: given a clip and 4 clicked court corners (per clip), pixel ↔ court-metre mapping has < 0.3 m error

@@ -1,6 +1,7 @@
-# Re-frozen 2026-12-06 (changed by Joel's decision). Split by match, never by clip or frame.
+# Re-frozen 2026-12-06 again (match01 excluded; changed by Joel's decision). Split by match, never by clip or frame.
 # Do not edit to make a metric pass.
 frozen: 2026-12-06
-test: [match01, match04]   # Montgat (30 clips) + S.A. (102 clips)
+test: [match04]           # S.A. (102 clips)
 val: [match03]             # Mataro (106 clips)
 train: [match02]           # Sant Celoni (156 clips)
+excluded: [match01]       # Montgat (30 clips): the setter did not set, so it is useless for phase 1
