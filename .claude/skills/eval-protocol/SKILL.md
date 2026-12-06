@@ -13,8 +13,8 @@ report. Same command every time:
 |---|---|---|---|
 | Set detection | Precision, Recall, F1 | predicted set within ±8 frames of a labelled set | F1 ≥ 0.85 |
 | Destination | Accuracy over matched sets | exact zone (`z4`/`c`/`z2`/`zag`/`seg`) | ≥ 0.80 |
-| Pass quality (input) | Accuracy, ±1 accuracy | 4 classes | ±1 acc ≥ 0.85 |
-| Result | Accuracy | Punto/Sigue/Error/Falta | ≥ 0.75 |
+| Setter identity | Accuracy per frame and per rally | setter track vs labelled setter | set after baseline |
+| Result | Accuracy | Punto/Sigue/Error (`Falta` is review-only) | ≥ 0.75 |
 | Set quality | Spearman ρ vs Joel's 0-3 label; ±1 accuracy | matched sets only | ρ ≥ 0.5, ±1 acc ≥ 0.80 |
 
 Detection-level metrics (ball/player) are diagnostics, not targets: report mAP@0.5 and ball recall
