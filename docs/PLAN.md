@@ -30,6 +30,12 @@ has no start time (matches 1-4); never invented. Autosave atomically after every
 2 `read_clip_index`, 3 `labels.py` round trip, 4 `hora_for` + row→clip assignment, 5 `session.py`,
 6 `io/labels.py`, 7 `io/video.py`, 8 UI + CLI `label`/`check-labels`, 9 docs, review, tick.
 
+**M0b status (2026-12-06):** implemented and covered by tests: label rows with lossless round trip,
+validation, `hora` rule, row→clip alignment, session state with undo, atomic autosave and resume, frame-exact
+reader (B-frame test), `label` and `check-labels` commands, frozen `data/splits.yaml`. NOT yet verified:
+the interactive window (no display in the dev session). Done when Joel has labelled 3 real match01 clips
+with `label --match match01 --partido ... --fecha ...` and `check-labels` reports 0 problems.
+
 ### M1 — Video I/O and court calibration (moving camera)
 - [ ] Done when: given a clip and 4 clicked court corners (per clip), pixel ↔ court-metre mapping has < 0.3 m error
   on 10 hand-marked test points, AND per-frame calibration (court-line or feature tracking) holds the

@@ -56,7 +56,7 @@ UTF-8, comma-separated, every value double-quoted, header row:
 | partido | free text, from config |
 | fecha | dd/mm/yyyy |
 | set | integer 1-5 |
-| hora | HH:MM:SS wall-clock; clip start time (from ffprobe) plus frame offset / fps |
+| hora | HH:MM:SS wall-clock: clip start time (ffprobe) + frame offset / fps, local time zone from config; `""` when the clip has no start time (all of matches 1-4) |
 | accion | `set` |
 | pase | `""` |
 | destino | Zona 4 / Central / Zona 2 / Zaguero / Segunda |

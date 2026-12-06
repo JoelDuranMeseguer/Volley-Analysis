@@ -36,7 +36,11 @@ tests/fixtures/ tiny clips (< 5 s) and their labels for slow tests
   front row, `Zona 2` x≥6 front row, `Zaguero` takes off behind the attack line (y<6), `Segunda` the
   setter sends the second ball over the net.
 
-## Label format (data/labels/<video-id>.csv)
+## Label format (data/labels/<match>.csv + <match>.sets.yaml)
+Written by the labelling tool (`python -m volleystats.cli label --match match01`) on Joel's action.
+`<match>.sets.yaml` is the sidecar: set starts (first clip of each set), setter click per set
+(clip, frame, x, y in video pixels, near/far half) and the resume cursor. `hora` is `""` when a clip
+has no start time (never invented). Check with `python -m volleystats.cli check-labels --match match01`.
 Mobile app CSV export schema plus video timing. UTF-8, comma-separated, every value double-quoted,
 header row, empty fields are `""`:
 `partido,fecha,set,hora,accion,pase,destino,calidad,resultado,video_id,frame_start,frame_end`

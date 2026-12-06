@@ -8,7 +8,7 @@ from dataclasses import dataclass, field, replace
 from pydantic import BaseModel
 
 from volleystats.clips import ClipInfo
-from volleystats.labels import MAX_SET, LabelRow, SetterClick, hora_for
+from volleystats.labels import MAX_SET, LabelRow, SetterClick, hora_for, validate_row
 
 
 class LabellerConfig(BaseModel):
@@ -378,3 +378,17 @@ def undo(h: History) -> History:
         message="undone",
     )
     return History(restored, h.past[:-1])
+
+
+def check_session(s: Session) -> list[str]:
+    """Problems to fix: invalid rows, sets without a setter click, no set starts."""
+    problems = [
+        f"row {i + 1} ({r.video_id}): {e}" for i, r in enumerate(s.rows) for e in validate_row(r)
+    ]
+    for n, first in enumerate(s.set_starts, start=1):
+        has = any(set_number_at(s, clip_index(s, c.clip_id)) == n for c in s.clicks)
+        if not has:
+            problems.append(f"set {n} (starts at {first}): no setter click")
+    if not s.set_starts:
+        problems.append("no set starts marked")
+    return problems
