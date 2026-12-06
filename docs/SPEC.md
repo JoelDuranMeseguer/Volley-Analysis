@@ -18,15 +18,20 @@ reviews clips instead of tapping live.
 - Camera: behind one end line, elevated. The 4 current matches were filmed **handheld** (small shake or
   occasional pans; the court is mostly in view); future matches will use a **tripod**. Teams switch
   sides every set.
-- Video: 1080p, 30 fps (variable frame rate possible; frame index is the canonical time).
+- Video (measured on the 394 clips): **1024×576** (a few 640×368), ~30 fps (some clips 25-30), re-encoded by
+  WhatsApp, so **no recording timestamp**: `creation_time` is stripped and file times are the copy time.
+  Clips are 0.7-60 s (median ~11 s). Frame index is the canonical time. Ball detection at this resolution
+  is harder than the original 1080p assumption.
 - Recording unit: the 4 current matches are **~100 clips each (one clip per rally)**, ~400 clips in total,
   in `data/raw/matchNN/` with their original file names. Future matches may be recorded per rally or
   continuously (decision pending); the pipeline accepts both. A continuous recording is just a one-clip
   match that still needs rally segmentation (stretch M9). Frame indices are always relative to a clip:
   the canonical position is `(clip_id, frame)`.
 - Clip index: `data/clips.csv` (one row per clip, from `ffprobe`: start time, duration, fps) and
-  `data/matches.yaml` (per match: venue, date, split, camera mode, clip folder). Sets are detected from
-  the time gaps between consecutive clips; Joel confirms the set boundaries.
+  `data/matches.yaml` (per match: venue, date, split, camera mode, clip folder). Clip order inside a match
+  is the numeric suffix of the file name (`WAnnnn`, WhatsApp send order). Set boundaries are proposed
+  from time gaps only when clips carry a start time (future original files); for matches 1-4 Joel marks
+  where each set starts in the labelling tool.
 - Venues: 4 matches = 4 different venues. Lighting and backgrounds vary.
 - Calibration: full court (both halves and net) calibrated **per clip** from clicked corners (the camera
   moved between rallies), then kept up to date per frame inside the clip (court-line or
@@ -87,9 +92,10 @@ and `pase`, and sets `Falta` where applicable.
   player detection only inside detected rallies.
 
 ## 5. Data
-- 4 filmed matches (~400 rally clips, 350+ rallies), 4 venues, not yet labelled. Going forward ~1 match
+- 4 filmed matches (394 rally clips: 102 / 30 / 156 / 106), 4 venues, not yet labelled. Match 2 has only
+  30 clips (6.9 min), far fewer than the others. Going forward ~1 match
   per week, labelled live with the mobile app (wall-clock timestamps aligned to the clips).
-- **Alignment of app rows to clips:** each app CSV row (`fecha` + `hora`) is assigned to the clip whose
+- **Alignment of app rows to clips (future matches only):** each app CSV row (`fecha` + `hora`) is assigned to the clip whose
   time interval contains it, or else to the latest clip that precedes it (the tap often comes after the
   rally ends). There is no per-video sync point. Rows that fall in a long gap or before the first clip
   are flagged for Joel. This depends on the clip start times from `ffprobe`; the phone clock and the
@@ -99,7 +105,7 @@ and `pase`, and sets `Falta` where applicable.
   draft. It loads a match as a **list of clips** and jumps to the next clip with one key.
 - Splits (by match, frozen in `data/splits.yaml`): match 1 = **test**, match 2 = **val**, matches 3-4 = train.
   Test is the match from the least-seen venue (all venues are distinct, so every split is a new venue).
-  - Match 1 has only rough live labels: import as draft and correct fully in the tool.
+  - Match 1: labelled by hand from scratch in the tool (its app CSV is too imprecise to import).
   - Match 2: hand-labelled. Matches 3-4: pre-labelled by the pipeline, corrected later.
   - Test and val labels are always fully human-reviewed.
 - Models: mostly pretrained, light fine-tuning.
