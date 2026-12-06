@@ -1,0 +1,36 @@
+# Labelling tool (M0b). Keys are plain ASCII (arrow key codes differ between Qt and GTK builds).
+cache_frames: 240
+undo_depth: 200
+panel_width_px: 300
+timezone: Europe/Madrid
+align_max_gap_s: 60.0
+clock_offset_s: 0.0
+step_small: 1
+step_large: 10
+keys:
+  ",": "seek:-1"
+  ".": "seek:1"
+  "<": "seek:-10"
+  ">": "seek:10"
+  "n": "goto:1"
+  "b": "goto:-1"
+  "[": "mark:start"
+  "]": "mark:end"
+  "q": "field:destino=Zona 4"
+  "w": "field:destino=Central"
+  "e": "field:destino=Zona 2"
+  "a": "field:destino=Zaguero"
+  "s": "field:destino=Segunda"
+  "0": "field:calidad=0"
+  "1": "field:calidad=1"
+  "2": "field:calidad=2"
+  "3": "field:calidad=3"
+  "j": "field:resultado=Punto"
+  "k": "field:resultado=Sigue"
+  "l": "field:resultado=Error"
+  "f": "field:resultado=Falta"
+  "\r": "commit"
+  "x": "delete"
+  "\t": "select"
+  "N": "setstart"
+  "h": "togglehalf"

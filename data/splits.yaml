@@ -1,0 +1,5 @@
+# Frozen 2026-12-06. Split by match, never by clip or frame. Do not edit to make a metric pass.
+frozen: 2026-12-06
+test: [match01]
+val: [match02]
+train: [match03, match04]

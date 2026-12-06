@@ -126,3 +126,25 @@ def write_clip_index(out: Path, clips: list[ClipInfo], sets: list[int] | None) -
                     "set": sets[i] if sets else "",
                 }
             )
+
+
+def read_clip_index(text: str) -> list[ClipInfo]:
+    """Inverse of :func:`write_clip_index` (the ``set`` column is ignored)."""
+    clips = []
+    for row in csv.DictReader(text.splitlines()):
+        start = row["start_time"]
+        clips.append(
+            ClipInfo(
+                clip_id=row["clip_id"],
+                match=row["match"],
+                path=row["path"],
+                order=int(row["order"]),
+                duration_s=float(row["duration_s"]),
+                fps=float(row["fps"]),
+                n_frames=int(row["n_frames"]),
+                width=int(row["width"]),
+                height=int(row["height"]),
+                start_time=datetime.fromisoformat(start) if start else None,
+            )
+        )
+    return clips

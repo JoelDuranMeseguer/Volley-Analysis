@@ -13,6 +13,7 @@ from volleystats.clips import (
     order_key,
     parse_ffprobe,
     propose_sets,
+    read_clip_index,
     write_clip_index,
 )
 from volleystats.io.index import ClipsConfig, build_index
@@ -153,3 +154,16 @@ def test_index_real_fixture_clip(tmp_path: Path) -> None:
     assert len(clips) == 1
     assert clips[0].n_frames == 30
     assert clips[0].path == "raw/match01/VID-1-WA0010.mp4"
+
+
+def test_read_clip_index_round_trip(tmp_path: Path) -> None:
+    t = datetime(2026, 1, 1, 20, 0, 0, tzinfo=UTC)
+    clips = [_clip(1, t), _clip(2, None)]
+    out = tmp_path / "c.csv"
+    write_clip_index(out, clips, sets=None)
+    back = read_clip_index(out.read_text(encoding="utf-8"))
+    assert [c.clip_id for c in back] == ["m/1", "m/2"]
+    assert back[0].start_time == t
+    assert back[1].start_time is None
+    assert back[0].n_frames == clips[0].n_frames
+    assert back[0].fps == pytest.approx(30.0)

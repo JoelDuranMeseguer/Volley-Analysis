@@ -7,6 +7,7 @@ Spec: docs/SPEC.md.
 ## Blocked
 - [ ] **Labels (test = match 1, val = match 2):** Joel labels them by hand from scratch in the M0b tool; match 1's app CSV is not imported. Needed from M3 onwards.
 - [ ] **Clock check (future matches only):** the WhatsApp clips of matches 1-4 have no timestamps. Before alignment is used, Joel confirms that original clips from future matches carry a start time on the same clock as the app's `hora`.
+- [ ] **`analizar_colocadora.py`:** copy it to `tests/fixtures/` so a test can check that an empty `hora` and the 3 extra columns do not break it (also needed for M6).
 - [ ] **Setter click per set:** Joel records it in the M0b tool. Needed for M3b.
 
 ## Milestones
@@ -20,6 +21,14 @@ Spec: docs/SPEC.md.
   re-import) is lossless on a fixture; it also records the set starts and the per-set setter click. It loads a match as a list of clips from `data/clips.csv`, shows
   the clip list, and moves to the next clip with one key; app CSV rows are assigned to clips as in SPEC §5. `data/splits.yaml` is frozen
   (test = match 1, val = match 2, train = matches 3-4).
+
+**M0b plan (architect, 2026-12-06).** UI = OpenCV highgui (no new dependency), frame-exact reading by
+sequential decode (never `CAP_PROP_POS_FRAMES`), pure core (`labels.py`, `session.py`) with UI only at the
+edge (`io/labeller_ui.py`). Outputs `data/labels/<match>.csv` (app schema + `video_id,frame_start,frame_end`)
+and a sidecar `data/labels/<match>.sets.yaml` (set starts, setter clicks, cursor). `hora` is `""` when a clip
+has no start time (matches 1-4); never invented. Autosave atomically after every change. Steps: 1 splits,
+2 `read_clip_index`, 3 `labels.py` round trip, 4 `hora_for` + row→clip assignment, 5 `session.py`,
+6 `io/labels.py`, 7 `io/video.py`, 8 UI + CLI `label`/`check-labels`, 9 docs, review, tick.
 
 ### M1 — Video I/O and court calibration (moving camera)
 - [ ] Done when: given a clip and 4 clicked court corners (per clip), pixel ↔ court-metre mapping has < 0.3 m error
