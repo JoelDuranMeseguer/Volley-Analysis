@@ -13,6 +13,7 @@ from volleystats.io.labeller_ui import (
     BAR_H,
     _Ui,
     cheatsheet,
+    close_button_rect,
     frame_delay_ms,
     next_speed,
     render,
@@ -218,3 +219,15 @@ def test_bracket_asks_for_setter_click_and_t_marks_any_frame() -> None:
 def test_keys_p_nosets_and_jump_keys() -> None:
     assert CFG.keys["p"] == "nosets"
     assert (CFG.keys["i"], CFG.keys["o"]) == ("seek:-10", "seek:10")
+
+
+def test_close_button_sets_quit_and_is_not_a_setter_click() -> None:
+    ui = _Ui(apply(Session("match01", "P", "f", _clips()), MarkSetStart()), CFG, Path())
+    x0, y0, x1, y1 = close_button_rect(1024, 576, CFG.panel_width_px)
+    z = CFG.display_scale
+    ui.click_mode = "mark"
+    ui.on_mouse(cv2.EVENT_LBUTTONDOWN, round((x0 + 5) * z), round((y0 + 5) * z), 0, None)
+    assert ui.quit is True
+    assert not ui.pending
+    img = render(ui.hist.now, np.zeros((576, 1024, 3), dtype=np.uint8), CFG)
+    assert img[y0:y1, x0:x1].any()

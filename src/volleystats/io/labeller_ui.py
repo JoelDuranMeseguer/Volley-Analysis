@@ -35,6 +35,8 @@ GREEN = (80, 220, 80)
 YELLOW = (0, 220, 255)
 RED = (60, 60, 255)
 KEY_ESC = 27
+IDLE_POLL_MS = 100  # paused: wake up regularly so mouse clicks are applied without a key press
+BUTTON_W, BUTTON_H, BUTTON_MARGIN = 120, 34, 12
 LIST_ROWS = 9
 LINE_H = 17
 FONT_SMALL = 0.42
@@ -48,6 +50,13 @@ GROUPS = (
     ("calidad", ("field:calidad",)),
     ("resultado", ("field:resultado",)),
 )
+
+
+def close_button_rect(video_w: int, video_h: int, panel_w: int) -> tuple[int, int, int, int]:
+    """(x0, y0, x1, y1) of the Close button, bottom-right under the side panel (video pixels)."""
+    x1 = video_w + panel_w - BUTTON_MARGIN
+    y0 = video_h + BUTTON_MARGIN
+    return x1 - BUTTON_W, y0, x1, y0 + BUTTON_H
 
 
 def _text(
@@ -202,6 +211,9 @@ def render(  # noqa: PLR0913 - one drawing function; the view state arrives as k
         _text(canvas, "haz clic sobre la colocadora", (8, h + 85), YELLOW)
     else:
         _text(canvas, s.message, (8, h + 85), RED)
+    bx0, by0, bx1, by1 = close_button_rect(w, h, cfg.panel_width_px)
+    cv2.rectangle(canvas, (bx0, by0), (bx1, by1), WHITE, 1)
+    _text(canvas, "Cerrar (Esc)", (bx0 + 8, by0 + 23), WHITE, scale=FONT_SMALL)
     return canvas
 
 
@@ -216,6 +228,7 @@ class _Ui:
         self.src: FrameSource | None = None
         self.src_clip = ""
         self.click_mode = ""  # "" | "mark" (t: any-frame setter mark) | "start" (after [)
+        self.quit = False
         self.playing = False
         self.speed = cfg.speeds[-1]
         self.pending: list[Action] = []
@@ -223,6 +236,11 @@ class _Ui:
     def on_mouse(self, event: int, x: int, y: int, _flags: int, _param: object) -> None:
         """Queue a setter click when click mode is on and the click is inside the video."""
         vx, vy = to_video_px(x, y, self.cfg.display_scale)
+        clip = self.hist.now.clips[0]
+        bx0, by0, bx1, by1 = close_button_rect(clip.width, clip.height, self.cfg.panel_width_px)
+        if event == cv2.EVENT_LBUTTONDOWN and bx0 <= vx <= bx1 and by0 <= vy <= by1:
+            self.quit = True
+            return
         if event == cv2.EVENT_LBUTTONDOWN and self.click_mode and vx < self.hist.now.clips[0].width:
             self.pending.append(Click(vx, vy) if self.click_mode == "mark" else SetDraftPos(vx, vy))
             self.click_mode = ""
@@ -319,8 +337,9 @@ def run(s: Session, cfg: LabellerConfig, labels_dir: Path, root: Path) -> Sessio
             )
             cv2.imshow(WINDOW, shown)
             fps = ui.hist.now.clips[ui.hist.now.clip_idx].fps
-            key = cv2.waitKeyEx(frame_delay_ms(fps, ui.speed) if ui.playing else 0)
-            if key == KEY_ESC:
+            key = cv2.waitKeyEx(frame_delay_ms(fps, ui.speed) if ui.playing else IDLE_POLL_MS)
+            window_closed = cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1
+            if key == KEY_ESC or ui.quit or window_closed:
                 break
             before = ui.hist.now
             ui.handle(key)
