@@ -26,15 +26,22 @@ tests/fixtures/ tiny clips (< 5 s) and their labels for slow tests
 - Time: frame index (int). Convert to seconds only for display, via the video's real fps.
 - Court: metres in the setter's half. Origin bottom-left (from the team's view, facing the net),
   x in [0, 9] left→right, y in [0, 9], net at y = 9, attack line at y = 6.
-- Destination zones (match the mobile app): `z4` x<3 front row, `c` 3≤x<6 front row,
-  `z2` x≥6 front row, `zag` y<6 (back-row attack), `seg` setter attacks/dumps on second touch.
+- Destination zones (names match the mobile app, Spanish): `Zona 4` x<3 front row, `Central` 3≤x<6
+  front row, `Zona 2` x≥6 front row, `Zaguero` takes off behind the attack line (y<6), `Segunda` the
+  setter sends the second ball over the net.
 
 ## Label format (data/labels/<video-id>.csv)
-Same columns as the mobile app export, plus video timing:
-`video_id, frame_start, frame_end, set, accion, pase, destino, calidad, resultado`
-- `pase`: Pase perfecto | Pase bueno | Pase malo | Sin pase
-- `calidad`: 0-3 (0 = fault)
-- `resultado`: Punto | Sigue | Error | Falta
+Mobile app CSV export schema plus video timing. UTF-8, comma-separated, every value double-quoted,
+header row, empty fields are `""`:
+`partido,fecha,set,hora,accion,pase,destino,calidad,resultado,video_id,frame_start,frame_end`
+- `partido`: free text; `fecha`: dd/mm/yyyy; `set`: integer 1-5; `hora`: HH:MM:SS wall-clock of the tap
+- `accion`: set | saque | bloqueo | defensa (phase 1 only produces `set`)
+- `pase` (set only): Pase perfecto | Pase bueno | Pase malo | Sin pase (pipeline leaves it empty)
+- `destino` (set only): Zona 4 | Central | Zona 2 | Zaguero | Segunda
+- `calidad` (set only): 0-3 (0 = fault; empty in pipeline export until reviewed)
+- `resultado`: set → Punto | Sigue | Error | Falta (Falta iff calidad=0, from review only);
+  saque → ace | in | err; bloqueo → pt | toq | err; defensa → ok | mal | err
+- `video_id`, `frame_start`, `frame_end`: appended columns; the app's analysis script ignores them.
 
 ## Naming
 - Run id: `YYYYMMDD-<component>-<short-desc>`, e.g. `20261210-ball-yolov8s-640`.

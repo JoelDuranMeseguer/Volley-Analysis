@@ -15,8 +15,9 @@ reviews clips instead of tapping live.
 - Real-time use. Scoreboard OCR. Tracking of the opposing team.
 
 ## 2. Input
-- Camera: behind one end line, elevated, **handheld or panning** (small shake or occasional pans; the
-  court is mostly in view). Some matches may be on a tripod. Teams switch sides every set.
+- Camera: behind one end line, elevated. The 4 current matches were filmed **handheld** (small shake or
+  occasional pans; the court is mostly in view); future matches will use a **tripod**. Teams switch
+  sides every set.
 - Video: 1080p, 30 fps (variable frame rate possible; frame index is the canonical time).
 - Venues: 4 matches = 4 different venues. Lighting and backgrounds vary.
 - Calibration: full court (both halves and net) calibrated once per video from clicked corners, then
@@ -107,5 +108,3 @@ All metrics are also reported split by setter on the near vs far half (far half 
 - **Rubric subjectivity** limits M7 (see κ above).
 - Open: ground-truth source of `hora` alignment (wall-clock offset per video: where Joel records it).
 - Open: setter-ID target value; set after the first baseline.
-- Open: camera-mode note: the interview gave conflicting answers (tripod vs handheld). The spec assumes
-  handheld/pan as the worst case; confirm per match in `data/` metadata.

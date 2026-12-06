@@ -6,7 +6,7 @@ Spec: docs/SPEC.md.
 
 ## Blocked
 - [ ] **Labels (test = match 1, val = match 2):** Joel corrects/labels them in the M0b tool. Needed from M3 onwards.
-- [ ] **Per-match metadata:** Joel provides the wall-clock start time of each video and its camera mode (tripod or handheld), plus the setter click per set (done in the tool). Needed for M1 and M3b.
+- [ ] **Per-match metadata:** Joel provides the wall-clock start time of each video and its camera mode (handheld for matches 1-4, tripod afterwards), plus the setter click per set (done in the tool). Needed for M1 and M3b.
 
 ## Milestones
 
