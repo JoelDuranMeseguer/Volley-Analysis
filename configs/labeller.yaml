@@ -7,6 +7,7 @@ align_max_gap_s: 60.0
 clock_offset_s: 0.0
 step_small: 1
 step_large: 10
+speeds: [0.25, 0.5, 1.0]   # playback speeds; the clip always opens paused at the last one (1x)
 keys:
   ",": "seek:-1"
   ".": "seek:1"
@@ -41,3 +42,5 @@ keys:
   "u": "undo"
   " ": "play"
   "t": "click"
+  "-": "slower"
+  "+": "faster"

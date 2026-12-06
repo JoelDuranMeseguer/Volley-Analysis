@@ -115,7 +115,20 @@ def _state_lines(s: Session) -> list[tuple[str, tuple[int, int, int]]]:
     return out
 
 
-def render(s: Session, frame: Frame, cfg: LabellerConfig) -> Frame:
+def next_speed(speeds: list[float], current: float, delta: int) -> float:
+    """Move ``delta`` steps along the configured speeds (clamped at both ends)."""
+    i = speeds.index(current) if current in speeds else len(speeds) - 1
+    return speeds[max(0, min(len(speeds) - 1, i + delta))]
+
+
+def frame_delay_ms(fps: float, speed: float) -> int:
+    """Wait between frames so playback runs at ``speed`` times real time."""
+    return max(1, round(1000.0 / (max(fps, 1.0) * speed)))
+
+
+def render(
+    s: Session, frame: Frame, cfg: LabellerConfig, *, playing: bool = False, speed: float = 1.0
+) -> Frame:
     """Frame + side panel (clip list, current label, key cheat sheet) + status bar."""
     h, w = frame.shape[:2]
     canvas = np.zeros((h + BAR_H, w + cfg.panel_width_px, 3), dtype=np.uint8)
@@ -153,7 +166,8 @@ def render(s: Session, frame: Frame, cfg: LabellerConfig) -> Frame:
     _text(
         canvas,
         f"{clip.clip_id}  clip {s.clip_idx + 1}/{len(s.clips)}  "
-        f"frame {s.frame}/{clip.n_frames - 1}  set {n_set or '-'}",
+        f"frame {s.frame}/{clip.n_frames - 1}  set {n_set or '-'}  "
+        f"{'PLAY' if playing else 'PAUSA'} {speed:g}x",
         (8, h + 30),
     )
     _text(canvas, s.message, (8, h + 60), RED)
@@ -172,6 +186,7 @@ class _Ui:
         self.src_clip = ""
         self.click_mode = False
         self.playing = False
+        self.speed = cfg.speeds[-1]
         self.pending: list[Action] = []
 
     def on_mouse(self, event: int, x: int, y: int, _flags: int, _param: object) -> None:
@@ -204,10 +219,13 @@ class _Ui:
     def handle(self, key: int) -> None:
         """Apply one key press (or a play tick when ``key == -1``)."""
         depth = self.cfg.undo_depth
+        before_clip = self.hist.now.clip_idx
         char = chr(key & 0xFF) if key != -1 else ""
         command = self.ui_keys.get(char)
         if command == "play":
             self.playing = not self.playing
+        elif command in ("slower", "faster"):
+            self.speed = next_speed(self.cfg.speeds, self.speed, -1 if command == "slower" else 1)
         elif command == "undo":
             self.hist = undo(self.hist)
         elif command == "click":
@@ -218,6 +236,9 @@ class _Ui:
             self.hist = step(self.hist, Seek(1), depth)
         while self.pending:
             self.hist = step(self.hist, self.pending.pop(), depth)
+        now = self.hist.now
+        if now.clip_idx != before_clip or now.frame >= now.clips[now.clip_idx].n_frames - 1:
+            self.playing = False  # every clip opens paused; playback stops at the last frame
 
 
 def _changed(a: Session, b: Session) -> bool:
@@ -236,8 +257,12 @@ def run(s: Session, cfg: LabellerConfig, labels_dir: Path, root: Path) -> Sessio
     cv2.setMouseCallback(WINDOW, ui.on_mouse)
     try:
         while True:
-            cv2.imshow(WINDOW, render(ui.hist.now, ui.frame(), cfg))
-            key = cv2.waitKeyEx(30 if ui.playing else 0)
+            cv2.imshow(
+                WINDOW,
+                render(ui.hist.now, ui.frame(), cfg, playing=ui.playing, speed=ui.speed),
+            )
+            fps = ui.hist.now.clips[ui.hist.now.clip_idx].fps
+            key = cv2.waitKeyEx(frame_delay_ms(fps, ui.speed) if ui.playing else 0)
             if key == KEY_ESC:
                 break
             before = ui.hist.now

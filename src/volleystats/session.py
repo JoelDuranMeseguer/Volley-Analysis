@@ -22,6 +22,7 @@ class LabellerConfig(BaseModel):
     clock_offset_s: float
     step_small: int
     step_large: int
+    speeds: list[float]
     keys: dict[str, str]
 
 
@@ -344,7 +345,7 @@ def parse_action(spec: str) -> Action:
     raise ValueError(f"unknown action {spec!r}")
 
 
-UI_COMMANDS = {"undo", "play", "click"}  # handled by the UI, not by ``apply``
+UI_COMMANDS = {"undo", "play", "click", "slower", "faster"}  # handled by the UI, not by ``apply``
 
 
 def keymap(cfg: LabellerConfig) -> Mapping[str, Action]:

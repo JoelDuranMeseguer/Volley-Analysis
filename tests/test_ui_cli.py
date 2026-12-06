@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -7,11 +8,19 @@ import yaml
 
 from volleystats.cli import main
 from volleystats.clips import ClipInfo, write_clip_index
-from volleystats.io.labeller_ui import BAR_H, cheatsheet, render
+from volleystats.io.labeller_ui import (
+    BAR_H,
+    _Ui,
+    cheatsheet,
+    frame_delay_ms,
+    next_speed,
+    render,
+)
 from volleystats.io.labels import label_paths, save_session
 from volleystats.session import (
     Click,
     Commit,
+    History,
     LabellerConfig,
     Mark,
     MarkSetStart,
@@ -81,7 +90,13 @@ def test_config_has_pase_undo_play_click_keys() -> None:
     assert km["c"] == SetField("pase", "Pase bueno")
     assert km["v"] == SetField("pase", "Pase malo")
     assert km["m"] == SetField("pase", "Sin pase")
-    assert ui == {"u": "undo", " ": "play", "t": "click"}
+    assert ui == {
+        "u": "undo",
+        " ": "play",
+        "t": "click",
+        "-": "slower",
+        "+": "faster",
+    }
     assert len(set(CFG.keys)) == len(CFG.keys)
 
 
@@ -117,3 +132,40 @@ def test_cheatsheet_lists_every_key() -> None:
         "Enter=commit",
     ):
         assert key in text, key
+
+
+def test_speeds_step_and_clamp() -> None:
+    assert CFG.speeds == [0.25, 0.5, 1.0]
+    assert next_speed(CFG.speeds, 1.0, -1) == 0.5
+    assert next_speed(CFG.speeds, 0.5, -1) == 0.25
+    assert next_speed(CFG.speeds, 0.25, -1) == 0.25
+    assert next_speed(CFG.speeds, 0.5, 1) == 1.0
+    assert next_speed(CFG.speeds, 1.0, 1) == 1.0
+
+
+def test_frame_delay_matches_speed() -> None:
+    assert frame_delay_ms(30.0, 1.0) == 33
+    assert frame_delay_ms(30.0, 0.25) == 133
+    assert frame_delay_ms(0.0, 1.0) == 1000
+
+
+def test_clip_change_pauses_and_speed_keys_work() -> None:
+    ui = _Ui(Session("match01", "P", "f", _clips()), CFG, Path())
+    assert ui.playing is False and ui.speed == 1.0
+    ui.handle(ord(" "))
+    assert ui.playing is True
+    ui.handle(ord("-"))
+    ui.handle(ord("-"))
+    assert ui.speed == 0.25
+    ui.handle(ord("+"))
+    assert ui.speed == 0.5
+    ui.handle(ord("n"))  # next clip: opens paused
+    assert ui.hist.now.clip_idx == 1
+    assert ui.playing is False
+    ui.handle(ord(" "))
+    ui.handle(ord(">"))  # +10 frames, still mid-clip: keeps playing
+    assert ui.playing is True
+    ui.hist = History(replace(ui.hist.now, frame=148), ui.hist.past)
+    ui.handle(-1)  # play tick reaches the last frame (149)
+    assert ui.hist.now.frame == 149
+    assert ui.playing is False
