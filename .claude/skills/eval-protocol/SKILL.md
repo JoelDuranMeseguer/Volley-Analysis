@@ -22,7 +22,9 @@ per clip, but a run is judged on the event-level metrics above.
 
 ## Noise band
 With < 300 labelled sets, differences smaller than **0.02 F1 / 2 accuracy points** are NO CHANGE.
-Report bootstrap 95% CIs (1 000 resamples, resampling rallies) for the primary metric.
+Report bootstrap 95% CIs (1 000 resamples) for the primary metric. The `test` split is 2 matches
+(match01 + match04): resample rallies (clips) pooled across both matches, and also report each match's
+metric separately. Never resample frames.
 
 ## Rules
 - Never tune thresholds on `test`.

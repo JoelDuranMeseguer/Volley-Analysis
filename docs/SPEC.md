@@ -103,10 +103,11 @@ and `pase`, and sets `Falta` where applicable.
 - **Labelling tool (new M0b)**: minimal frame-accurate video labeller, same vocabulary and keyboard shortcuts
   as the app, exports the app CSV + `video_id`/`frame_start`/`frame_end`, can import an existing app CSV as a
   draft. It loads a match as a **list of clips** and jumps to the next clip with one key.
-- Splits (by match, frozen in `data/splits.yaml`): match 1 = **test**, match 2 = **val**, matches 3-4 = train.
-  Test is the match from the least-seen venue (all venues are distinct, so every split is a new venue).
-  - Match 1: labelled by hand from scratch in the tool (its app CSV is too imprecise to import).
-  - Match 2: hand-labelled. Matches 3-4: pre-labelled by the pipeline, corrected later.
+- Splits (by match, never by clip; frozen in `data/splits.yaml`): **test = match01 (Montgat, 30 clips) +
+  match04 (S.A., 102 clips)**, **val = match03 (Mataró, 106 clips)**, **train = match02 (Sant Celoni, 156
+  clips)**. All venues are distinct, so every split is a new venue.
+  - Test and val matches are labelled by hand from scratch in the tool (match01's app CSV is too imprecise).
+  - Train (match02): pre-labelled by the pipeline, corrected later.
   - Test and val labels are always fully human-reviewed.
 - Models: mostly pretrained, light fine-tuning.
 - Label reliability: Joel re-labels 40 test sets ≥ 1 week later without seeing the first labels;
@@ -124,7 +125,8 @@ All metrics are also reported split by setter on the near vs far half (far half 
   depend on it. Fallback if per-frame tracking is unreliable: a manual re-click inside the clip.
 - **Ball detection at 1080p/30 fps**: ball is a few pixels at distance; motion blur; 30 fps means large
   displacement between frames. It may force a trajectory model instead of per-frame detection.
-- **One test match** (≈ 90 sets?) means wide confidence intervals; the noise band in eval-protocol applies.
+- **Small test set** (2 matches, 132 clips, of which 30 from one match) means wide confidence intervals;
+  the noise band in eval-protocol applies. Train is a single match (156 clips), so expect weak fine-tuning.
 - **Training data is small and venues all differ**; generalisation is measured honestly but may be poor.
 - **Laptop budget**: 3× match duration on an Iris Xe is unverified; measure in M2.
 - **Rubric subjectivity** limits M7 (see κ above).

@@ -5,7 +5,7 @@ Work top to bottom; skip a milestone only if it is listed under "Blocked".
 Spec: docs/SPEC.md.
 
 ## Blocked
-- [ ] **Labels (test = match 1, val = match 2):** Joel labels them by hand from scratch in the M0b tool; match 1's app CSV is not imported. Needed from M3 onwards.
+- [ ] **Labels (test = match01 + match04, val = match03):** Joel labels them by hand from scratch in the M0b tool; match01's app CSV is not imported. Needed from M3 onwards.
 - [ ] **Clock check (future matches only):** the WhatsApp clips of matches 1-4 have no timestamps. Before alignment is used, Joel confirms that original clips from future matches carry a start time on the same clock as the app's `hora`.
 - [ ] **Setter click per set:** Joel records it in the M0b tool. Needed for M3b.
 
@@ -19,7 +19,7 @@ Spec: docs/SPEC.md.
   schema plus `video_id, frame_start, frame_end` (clip-relative); a round-trip test (import app CSV → edit → export →
   re-import) is lossless on a fixture; it also records the set starts and the per-set setter click. It loads a match as a list of clips from `data/clips.csv`, shows
   the clip list, and moves to the next clip with one key; app CSV rows are assigned to clips as in SPEC §5. `data/splits.yaml` is frozen
-  (test = match 1, val = match 2, train = matches 3-4).
+  (test = match01 + match04, val = match03, train = match02).
 
 **M0b plan (architect, 2026-12-06).** UI = OpenCV highgui (no new dependency), frame-exact reading by
 sequential decode (never `CAP_PROP_POS_FRAMES`), pure core (`labels.py`, `session.py`) with UI only at the

@@ -2,7 +2,7 @@
 # Clips live in data/raw/<id>/ (gitignored); see data/clips.csv for the index.
 matches:
   - id: match01
-    split: test        # frozen in M0b; least-seen venue
+    split: test        # frozen; test = match01 + match04
     camera: handheld
     venue: null
     rival: Montgat
@@ -10,7 +10,7 @@ matches:
     clock_offset_s: null   # app `hora` minus clip start time, if the clocks differ
     sets: []               # proposed from clip time gaps by M3, confirmed by Joel
   - id: match02
-    split: val
+    split: train
     camera: handheld
     venue: null
     rival: Sant Celoni
@@ -18,7 +18,7 @@ matches:
     clock_offset_s: null
     sets: []
   - id: match03
-    split: train
+    split: val
     camera: handheld
     venue: null
     rival: Mataro
@@ -26,7 +26,7 @@ matches:
     clock_offset_s: null
     sets: []
   - id: match04
-    split: train
+    split: test
     camera: handheld
     venue: null
     rival: S.A.
