@@ -7,7 +7,7 @@ import yaml
 
 from volleystats.cli import main
 from volleystats.clips import ClipInfo, write_clip_index
-from volleystats.io.labeller_ui import BAR_H, render
+from volleystats.io.labeller_ui import BAR_H, cheatsheet, render
 from volleystats.io.labels import label_paths, save_session
 from volleystats.session import (
     Click,
@@ -18,6 +18,8 @@ from volleystats.session import (
     Session,
     SetField,
     apply,
+    keymap,
+    ui_keymap,
 )
 
 CFG = LabellerConfig.model_validate(
@@ -71,3 +73,47 @@ def test_check_labels_cli_reports_problems_and_ok(tmp_path: Path, capsys: object
     save_session(s, labels)
     assert label_paths(labels, "match01")[0].exists()
     assert main(argv) == 0
+
+
+def test_config_has_pase_undo_play_click_keys() -> None:
+    km, ui = keymap(CFG), ui_keymap(CFG)
+    assert km["z"] == SetField("pase", "Pase perfecto")
+    assert km["c"] == SetField("pase", "Pase bueno")
+    assert km["v"] == SetField("pase", "Pase malo")
+    assert km["m"] == SetField("pase", "Sin pase")
+    assert ui == {"u": "undo", " ": "play", "t": "click"}
+    assert len(set(CFG.keys)) == len(CFG.keys)
+
+
+def test_pase_is_optional_and_written_when_set() -> None:
+    s = apply(Session("match01", "P", "f", _clips()), MarkSetStart())
+    base = (
+        Mark("start"),
+        SetField("destino", "Zona 4"),
+        SetField("calidad", "2"),
+        SetField("resultado", "Sigue"),
+    )
+    a = s
+    for act in base:
+        a = apply(a, act)
+    a = apply(a, Commit())
+    assert a.rows[0].pase == ""
+    b = apply(s, SetField("pase", "Pase malo"))
+    for act in base:
+        b = apply(b, act)
+    b = apply(b, Commit())
+    assert b.rows[0].pase == "Pase malo"
+
+
+def test_cheatsheet_lists_every_key() -> None:
+    text = " ".join(cheatsheet(CFG))
+    for key in (
+        "z=Pase perfecto",
+        "q=Zona 4",
+        "u=undo",
+        "espacio=play",
+        "t=click",
+        "]=",
+        "Enter=commit",
+    ):
+        assert key in text, key

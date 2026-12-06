@@ -1,7 +1,7 @@
 # Labelling tool (M0b). Keys are plain ASCII (arrow key codes differ between Qt and GTK builds).
 cache_frames: 240
 undo_depth: 200
-panel_width_px: 300
+panel_width_px: 380
 timezone: Europe/Madrid
 align_max_gap_s: 60.0
 clock_offset_s: 0.0
@@ -21,6 +21,10 @@ keys:
   "e": "field:destino=Zona 2"
   "a": "field:destino=Zaguero"
   "s": "field:destino=Segunda"
+  "z": "field:pase=Pase perfecto"
+  "c": "field:pase=Pase bueno"
+  "v": "field:pase=Pase malo"
+  "m": "field:pase=Sin pase"
   "0": "field:calidad=0"
   "1": "field:calidad=1"
   "2": "field:calidad=2"
@@ -34,3 +38,6 @@ keys:
   "\t": "select"
   "N": "setstart"
   "h": "togglehalf"
+  "u": "undo"
+  " ": "play"
+  "t": "click"

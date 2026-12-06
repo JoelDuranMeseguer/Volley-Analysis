@@ -31,6 +31,7 @@ class Draft:
 
     start: int | None = None
     end: int | None = None
+    pase: str = ""  # optional: may stay empty and be filled later
     destino: str = ""
     calidad: str = ""
     resultado: str = ""
@@ -188,6 +189,7 @@ def _commit(s: Session) -> Session:
         set=str(n_set),
         hora=hora_for(clip, d.start, s.clock_offset_s, s.timezone),
         accion="set",
+        pase=d.pase,
         destino=d.destino,
         calidad=d.calidad,
         resultado=d.resultado,
@@ -213,6 +215,7 @@ def _select(s: Session) -> Session:
     d = Draft(
         start=int(r.frame_start) if r.frame_start.isdigit() else None,
         end=int(r.frame_end) if r.frame_end.isdigit() else None,
+        pase=r.pase,
         destino=r.destino,
         calidad=r.calidad,
         resultado=r.resultado,
@@ -270,7 +273,9 @@ def _goto(s: Session, a: GotoClip) -> Session:
 
 def _field(s: Session, a: SetField) -> Session:
     d = s.draft
-    if a.name == "destino":
+    if a.name == "pase":
+        d = replace(d, pase=a.value)
+    elif a.name == "destino":
         d = replace(d, destino=a.value)
     elif a.name == "calidad":
         d = replace(d, calidad=a.value)
@@ -339,9 +344,17 @@ def parse_action(spec: str) -> Action:
     raise ValueError(f"unknown action {spec!r}")
 
 
+UI_COMMANDS = {"undo", "play", "click"}  # handled by the UI, not by ``apply``
+
+
 def keymap(cfg: LabellerConfig) -> Mapping[str, Action]:
-    """Key character → Action from the config."""
-    return {k: parse_action(v) for k, v in cfg.keys.items()}
+    """Key character → Action from the config (UI commands excluded)."""
+    return {k: parse_action(v) for k, v in cfg.keys.items() if v not in UI_COMMANDS}
+
+
+def ui_keymap(cfg: LabellerConfig) -> Mapping[str, str]:
+    """Key character → UI command (``undo``, ``play``, ``click``) from the config."""
+    return {k: v for k, v in cfg.keys.items() if v in UI_COMMANDS}
 
 
 @dataclass(frozen=True)

@@ -20,6 +20,7 @@ from volleystats.session import (
     keymap,
     set_number_at,
     step,
+    ui_keymap,
     undo,
 )
 
@@ -30,16 +31,92 @@ GREEN = (80, 220, 80)
 YELLOW = (0, 220, 255)
 RED = (60, 60, 255)
 KEY_ESC = 27
-KEY_SPACE = 32
-LIST_ROWS = 24
+LIST_ROWS = 9
+LINE_H = 17
+FONT_SMALL = 0.42
+WRAP = 52
+KEY_NAMES = {" ": "espacio", "\r": "Enter", "\t": "Tab"}
+GROUPS = (
+    ("mover", ("seek", "goto")),
+    ("marcar", ("mark",)),
+    ("pase", ("field:pase",)),
+    ("destino", ("field:destino",)),
+    ("calidad", ("field:calidad",)),
+    ("resultado", ("field:resultado",)),
+)
 
 
-def _text(img: Frame, text: str, x: int, y: int, color: tuple[int, int, int] = WHITE) -> None:
-    cv2.putText(img, text, (x, y), cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 1, cv2.LINE_AA)
+def _text(
+    img: Frame,
+    text: str,
+    pos: tuple[int, int],
+    color: tuple[int, int, int] = WHITE,
+    *,
+    scale: float = 0.5,
+) -> None:
+    cv2.putText(img, text, pos, cv2.FONT_HERSHEY_SIMPLEX, scale, color, 1, cv2.LINE_AA)
+
+
+def _wrap(text: str, width: int, indent: str = "  ") -> list[str]:
+    lines: list[str] = []
+    cur = ""
+    for word in text.split(" "):
+        if cur and len(cur) + 1 + len(word) > width:
+            lines.append(cur)
+            cur = indent + word
+        else:
+            cur = f"{cur} {word}" if cur else word
+    return [*lines, cur]
+
+
+def _short(spec: str) -> str:
+    """Short label of a keymap entry: ``field:destino=Zona 4`` becomes ``Zona 4``."""
+    arg = spec.partition(":")[2]
+    if spec.startswith("goto:"):
+        return f"clip{int(arg):+d}"
+    if spec.startswith("seek:"):
+        return f"{int(arg):+d}f"
+    return arg.partition("=")[2] or arg
+
+
+def cheatsheet(cfg: LabellerConfig) -> list[str]:
+    """Lines listing every key of the config, grouped (generated, so it never goes stale)."""
+    lines: list[str] = []
+    used: set[str] = set()
+    for title, prefixes in GROUPS:
+        items = [
+            f"{KEY_NAMES.get(k, k)}={_short(v)}"
+            for k, v in cfg.keys.items()
+            if any(v.startswith(p) for p in prefixes)
+        ]
+        used.update(k for k, v in cfg.keys.items() if any(v.startswith(p) for p in prefixes))
+        if items:
+            lines += _wrap(f"{title}: " + "  ".join(items), WRAP)
+    rest = [f"{KEY_NAMES.get(k, k)}={v}" for k, v in cfg.keys.items() if k not in used]
+    return [*lines, *_wrap("otros: " + "  ".join(rest), WRAP)]
+
+
+def _state_lines(s: Session) -> list[tuple[str, tuple[int, int, int]]]:
+    d = s.draft
+    fields = (
+        ("inicio [", d.start, True),
+        ("fin ]", d.end, False),
+        ("pase", d.pase, False),
+        ("destino", d.destino, True),
+        ("calidad", d.calidad, True),
+        ("resultado", d.resultado, True),
+    )
+    out = []
+    for label, value, required in fields:
+        filled = value not in (None, "")
+        color = GREEN if filled else (RED if required else WHITE)
+        shown = str(value) if filled else ("FALTA" if required else "(vacío)")
+        out.append((f"{label:10s} {shown}", color))
+    return out
 
 
 def render(s: Session, frame: Frame, cfg: LabellerConfig) -> Frame:
-    """Frame + clip-list panel + status bar. Pure drawing; works without a display."""
+    """Frame + side panel (clip list, current label, key cheat sheet) + status bar."""
     h, w = frame.shape[:2]
     canvas = np.zeros((h + BAR_H, w + cfg.panel_width_px, 3), dtype=np.uint8)
     canvas[:h, :w] = frame
@@ -48,30 +125,38 @@ def render(s: Session, frame: Frame, cfg: LabellerConfig) -> Frame:
     for k in s.clicks:
         if k.clip_id == clip.clip_id and k.frame == s.frame:
             cv2.circle(canvas, (k.x, k.y), 14, YELLOW, 2)
+    x = w + 8
+    y = 16
     first = max(0, min(s.clip_idx - LIST_ROWS // 2, len(s.clips) - LIST_ROWS))
-    for row, i in enumerate(range(first, min(len(s.clips), first + LIST_ROWS))):
+    for i in range(first, min(len(s.clips), first + LIST_ROWS)):
         c = s.clips[i]
         n_rows = sum(1 for r in s.rows if r.video_id == c.clip_id)
         mark = "*" if c.clip_id in s.set_starts else " "
-        label = f"{'>' if i == s.clip_idx else ' '}{mark}{i + 1:3d} {c.clip_id.split('/')[-1][-8:]}"
-        _text(canvas, f"{label} {n_rows or ''}", w + 8, 20 + row * 22, GREEN if n_rows else WHITE)
-    d = s.draft
+        label = f"{'>' if i == s.clip_idx else ' '}{mark}{i + 1:3d} {c.clip_id.split('/')[-1]}"
+        _text(
+            canvas, f"{label} {n_rows or ''}", (x, y), GREEN if n_rows else WHITE, scale=FONT_SMALL
+        )
+        y += LINE_H
+    y += 8
+    editing = f" (editando fila {s.selected + 1})" if s.selected is not None else ""
+    _text(canvas, f"ETIQUETA ACTUAL{editing}", (x, y), YELLOW, scale=FONT_SMALL)
+    y += LINE_H
+    for text, color in _state_lines(s):
+        _text(canvas, text, (x, y), color, scale=FONT_SMALL)
+        y += LINE_H
+    y += 8
+    _text(canvas, "TECLAS", (x, y), YELLOW, scale=FONT_SMALL)
+    y += LINE_H
+    for line in cheatsheet(cfg):
+        _text(canvas, line, (x, y), WHITE, scale=FONT_SMALL)
+        y += LINE_H
     _text(
         canvas,
         f"{clip.clip_id}  clip {s.clip_idx + 1}/{len(s.clips)}  "
         f"frame {s.frame}/{clip.n_frames - 1}  set {n_set or '-'}",
-        8,
-        h + 22,
+        (8, h + 30),
     )
-    _text(
-        canvas,
-        f"draft: start={d.start} end={d.end} destino={d.destino or '-'} "
-        f"calidad={d.calidad or '-'} resultado={d.resultado or '-'}",
-        8,
-        h + 46,
-        YELLOW,
-    )
-    _text(canvas, s.message, 8, h + 70, RED)
+    _text(canvas, s.message, (8, h + 60), RED)
     return canvas
 
 
@@ -81,6 +166,7 @@ class _Ui:
     def __init__(self, s: Session, cfg: LabellerConfig, root: Path) -> None:
         self.cfg, self.root = cfg, root
         self.keys = keymap(cfg)
+        self.ui_keys = ui_keymap(cfg)
         self.hist = History(s)
         self.src: FrameSource | None = None
         self.src_clip = ""
@@ -119,11 +205,12 @@ class _Ui:
         """Apply one key press (or a play tick when ``key == -1``)."""
         depth = self.cfg.undo_depth
         char = chr(key & 0xFF) if key != -1 else ""
-        if key == KEY_SPACE:
+        command = self.ui_keys.get(char)
+        if command == "play":
             self.playing = not self.playing
-        elif char == "u":
+        elif command == "undo":
             self.hist = undo(self.hist)
-        elif char == "t":
+        elif command == "click":
             self.click_mode = True
         elif char in self.keys:
             self.hist = step(self.hist, self.keys[char], depth)
